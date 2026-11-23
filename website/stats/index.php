@@ -4,6 +4,7 @@
 
 declare(strict_types=1);
 require __DIR__ . '/lib.php';
+require __DIR__ . '/countries.php';
 
 $passwordFile = __DIR__ . '/password.php';
 if (!is_file($passwordFile)) { http_response_code(503); exit('Statistics are not set up (stats/password.php is missing).'); }
@@ -25,6 +26,12 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     $problem = 'Wrong password.';
 }
 function h(string $t): string { return htmlspecialchars($t, ENT_QUOTES, 'UTF-8'); }
+/** Flag + name of a 2-letter country code (already safe HTML). */
+function country_label(string $cc): string {
+    if ($cc === 'ZZ' || !isset(STATS_COUNTRIES[$cc])) { return '<span class="muted">Unknown</span>'; }
+    $flag = implode('', array_map(fn($c) => '&#' . (127397 + ord($c)) . ';', str_split($cc)));
+    return $flag . ' ' . h(STATS_COUNTRIES[$cc]) . ' <span class="muted">' . $cc . '</span>';
+}
 ?><!DOCTYPE html>
 <html lang="en">
 <head>
@@ -71,12 +78,16 @@ button { font: inherit; font-weight: 700; padding: 10px 14px; border-radius: 8px
     $event = fn(array $d, string $e) => (int)($d['events'][$e] ?? 0);
     $eventSum = fn(string $e) => array_sum(array_map(fn($d) => $event($d, $e), $days));
     $last7 = array_slice($days, 0, 7, true);
-    $refs = []; $pages = [];
+    $refs = []; $pages = []; $countryViews = []; $countryVisitors = [];
     foreach ($days as $d) {
+        foreach ($d['countries'] as $c => $n) { $countryViews[$c] = ($countryViews[$c] ?? 0) + $n; }
+        foreach ($d['visitors'] as $c) { if (is_string($c)) { $countryVisitors[$c] = ($countryVisitors[$c] ?? 0) + 1; } }
         foreach ($d['refs'] as $r => $n) { $refs[$r] = ($refs[$r] ?? 0) + $n; }
         foreach ($d['pages'] as $p => $n) { $pages[$p] = ($pages[$p] ?? 0) + $n; }
     }
-    arsort($refs); arsort($pages);
+    arsort($refs); arsort($pages); arsort($countryVisitors);
+    foreach (array_keys($countryViews) as $c) { $countryVisitors[$c] ??= 0; }
+    $maxCountry = max(1, ...array_values($countryVisitors ?: [0]));
     $maxViews = max(1, ...array_values(array_map(fn($d) => $d['views'], $days)));
 ?>
   <div style="display:flex;justify-content:space-between;align-items:baseline;gap:16px;flex-wrap:wrap">
@@ -106,6 +117,15 @@ button { font: inherit; font-weight: 700; padding: 10px 14px; border-radius: 8px
       <?php endforeach; ?>
     </table>
   </div>
+  <div class="box">
+    <h2>Countries</h2>
+    <table><tr><th>Country</th><th>Visitors</th><th>Views</th></tr>
+    <?php foreach (array_slice($countryVisitors, 0, 30, true) as $c => $n): ?>
+    <tr><td><?= country_label((string)$c) ?></td><td><?= $n ?><span class="bar" style="width:<?= (int)round(80 * $n / $maxCountry) ?>px"></span></td><td><?= $countryViews[$c] ?? 0 ?></td></tr>
+    <?php endforeach; ?>
+    <?php if (!$countryVisitors): ?><tr><td class="muted">No visits with a country yet (counted since 23 Nov 2026)</td><td></td><td></td></tr><?php endif; ?>
+    </table>
+  </div>
   <div class="two">
     <div class="box">
       <h2>Came from</h2>
@@ -122,7 +142,7 @@ button { font: inherit; font-weight: 700; padding: 10px 14px; border-radius: 8px
       </table>
     </div>
   </div>
-  <p class="muted">Counted without cookies: a visitor is recognised only within one day (IP and browser, hashed with a salt that is deleted daily); no IP is stored. Bots and browsers that block scripts are not counted.</p>
+  <p class="muted">Counted without cookies: a visitor is recognised only within one day (IP and browser, hashed with a salt that is deleted daily); no IP is stored, only the country looked up from it on this server. Bots and browsers that block scripts are not counted. Countries since 23 Nov 2026 – <a href="https://db-ip.com">IP Geolocation by DB-IP</a>.</p>
 <?php endif; ?>
 </main>
 </body>

@@ -27,3 +27,6 @@ website/stats/data/*
 
 # Owner's private storage – never in git (public repo)
 kufor/
+
+# Country lookup tables (built by tools/build_geo.py, uploaded by hand).
+website/stats/geo/*.bin

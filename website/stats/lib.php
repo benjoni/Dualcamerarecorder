@@ -3,6 +3,7 @@
 // page views, unique visitors, where they came from, and events (Buy clicks, checkouts, purchases …).
 // Unique visitors: a hash of IP + browser with a salt that changes every day and is deleted after it –
 // the IP itself is never stored and visitors cannot be followed from one day to the next.
+// Country: looked up locally in geo/ (DB-IP Lite, tools/build_geo.py) – only the 2-letter code is kept.
 
 declare(strict_types=1);
 
@@ -41,6 +42,35 @@ function stats_salt(string $day): string {
     return trim((string)file_get_contents($file));
 }
 
+/** Country code of an IP from geo/country4.bin or country6.bin (binary search), 'ZZ' when unknown. */
+function stats_country(string $ip): string {
+    $packed = @inet_pton($ip);
+    if ($packed === false) { return 'ZZ'; }
+    if (strlen($packed) === 16 && str_starts_with($packed, str_repeat("\0", 10) . "\xff\xff")) {
+        $packed = substr($packed, 12);   // IPv4 written as IPv6
+    }
+    $size = strlen($packed);
+    $fh = @fopen(__DIR__ . '/geo/country' . ($size === 4 ? 4 : 6) . '.bin', 'rb');
+    if ($fh === false) { return 'ZZ'; }
+    $record = $size + 2;
+    $low = 0;
+    $high = intdiv((int)fstat($fh)['size'], $record) - 1;
+    $found = 'ZZ';
+    while ($low <= $high) {   // last range that starts at or before the IP
+        $mid = intdiv($low + $high, 2);
+        fseek($fh, $mid * $record);
+        $row = (string)fread($fh, $record);
+        if (strcmp(substr($row, 0, $size), $packed) <= 0) {
+            $found = substr($row, $size, 2);
+            $low = $mid + 1;
+        } else {
+            $high = $mid - 1;
+        }
+    }
+    fclose($fh);
+    return preg_match('/^[A-Z]{2}$/', $found) === 1 ? $found : 'ZZ';
+}
+
 /** Changes the file of today under a lock. */
 function stats_update(callable $change): void {
     $day = gmdate('Y-m-d');
@@ -48,7 +78,7 @@ function stats_update(callable $change): void {
     if ($fh === false) { return; }
     flock($fh, LOCK_EX);
     $data = json_decode((string)stream_get_contents($fh), true);
-    if (!is_array($data)) { $data = ['views' => 0, 'visitors' => [], 'refs' => [], 'pages' => [], 'events' => []]; }
+    if (!is_array($data)) { $data = ['views' => 0, 'visitors' => [], 'refs' => [], 'pages' => [], 'countries' => [], 'events' => []]; }
     $data = $change($data, $day);
     ftruncate($fh, 0);
     rewind($fh);
@@ -64,10 +94,12 @@ function stats_view(string $page, string $referrer): void {
     if (stats_is_bot($agent)) { return; }
     $ip = (string)($_SERVER['HTTP_X_FORWARDED_FOR'] ?? $_SERVER['REMOTE_ADDR'] ?? '');
     $ip = trim(explode(',', $ip)[0]);
-    stats_update(function (array $d, string $day) use ($page, $referrer, $agent, $ip) {
+    $country = stats_country($ip);
+    stats_update(function (array $d, string $day) use ($page, $referrer, $agent, $ip, $country) {
         $d['views']++;
         $visitor = substr(hash('sha256', stats_salt($day) . "|$ip|$agent"), 0, 16);
-        $d['visitors'][$visitor] = 1;
+        $d['visitors'][$visitor] = $country;   // value: country (older days have 1)
+        $d['countries'][$country] = ($d['countries'][$country] ?? 0) + 1;
         $host = strtolower((string)parse_url($referrer, PHP_URL_HOST));
         $host = preg_replace('/^www\./', '', $host);
         $ref = ($host === '' || str_ends_with($host, 'benjoni.com')) ? '(direct)' : $host;
@@ -94,7 +126,7 @@ function stats_days(int $days): array {
     for ($i = 0; $i < $days; $i++) {
         $day = gmdate('Y-m-d', time() - $i * 86400);
         $data = json_decode((string)@file_get_contents(stats_dir() . "/$day.json"), true);
-        $out[$day] = is_array($data) ? $data : ['views' => 0, 'visitors' => [], 'refs' => [], 'pages' => [], 'events' => []];
+        $out[$day] = (is_array($data) ? $data : []) + ['views' => 0, 'visitors' => [], 'refs' => [], 'pages' => [], 'countries' => [], 'events' => []];
     }
     return $out;
 }
