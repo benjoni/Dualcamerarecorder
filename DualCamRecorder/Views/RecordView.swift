@@ -26,25 +26,35 @@ struct RecordView: View {
 
     /// Both pictures filling the window; shortcuts (R, I, O) keep working.
     private var screensOnlyBody: some View {
-        HStack(spacing: 8) {
+        // Pictures as large as possible: up to the window edges and right next to each other
+        // (when the height limits them, A sits on the right of its half and B on the left).
+        let both = settings.isCameraOn(.a) && settings.isCameraOn(.b)
+        return HStack(spacing: Self.pictureGap) {
             if settings.isCameraOn(.a) {
-                VStack(spacing: 4) {
+                VStack(alignment: both ? .trailing : .center, spacing: 4) {
                     CameraScreen(channel: controller.channelA, showWaveform: settings.showWaveform, mask: settings.maskA,
                                  rehearsal: controller.isRehearsal, liveCut: controller.liveCut == .a ? "1" : nil)
                     CameraInfoBar(settings: settings, role: .a, editable: false)
                 }
+                .frame(maxWidth: .infinity, alignment: both ? .trailing : .center)
             }
             if settings.isCameraOn(.b) {
-                VStack(spacing: 4) {
+                VStack(alignment: both ? .leading : .center, spacing: 4) {
                     CameraScreen(channel: controller.channelB, showWaveform: settings.showWaveform, mask: settings.maskB,
                                  rehearsal: controller.isRehearsal, liveCut: controller.liveCut == .b ? "2" : nil)
                     CameraInfoBar(settings: settings, role: .b, editable: false)
                 }
+                .frame(maxWidth: .infinity, alignment: both ? .leading : .center)
             }
         }
-        .padding(8)
+        .padding(.vertical, 4)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .overlay(alignment: .top) { WriteWarningBanner(recorder: controller) }
+        .overlay(alignment: .top) {
+            VStack(spacing: 0) {
+                FrameRateMismatchBanner(a: controller.channelA, b: controller.channelB, settings: settings)
+                WriteWarningBanner(recorder: controller)
+            }
+        }
         .background(Color.black)
         .background {
             ZStack {
@@ -59,7 +69,8 @@ struct RecordView: View {
 
     private var normalBody: some View {
         VStack(spacing: 12) {
-            HStack(alignment: .top, spacing: 12) {
+            // The pictures go up to the window edges and right next to each other.
+            HStack(alignment: .top, spacing: Self.pictureGap) {
                 if settings.isCameraOn(.a) {
                     CameraPanel(controller: controller, channel: controller.channelA, settings: settings, showWaveform: settings.showWaveform, compact: compact)
                 }
@@ -69,17 +80,20 @@ struct RecordView: View {
             }
             .animation(.easeInOut(duration: 0.2), value: settings.cameraAOn)
             .animation(.easeInOut(duration: 0.2), value: settings.cameraBOn)
+            .padding(.horizontal, -(compact ? 10 : 16))   // cancels the window padding for the pictures
             .background {
                 ZStack {
                     ShortcutButton(key: "1", modifiers: [.option]) { controller.toggleCamera(.a) }
                     ShortcutButton(key: "2", modifiers: [.option]) { controller.toggleCamera(.b) }
                 }
             }
+            FrameRateMismatchBanner(a: controller.channelA, b: controller.channelB, settings: settings)
             WriteWarningBanner(recorder: controller)
             Divider()
             transportBar
             Divider()
             SlatePanel(controller: controller, settings: settings, compact: compact)
+                .tourAnchor(.slate)
             Divider()
             filesAndDisk
             if let error = controller.errorMessage {
@@ -126,6 +140,7 @@ struct RecordView: View {
                 }
                 .keyboardShortcut("r", modifiers: [.command])
                 .disabled(isStopping || controller.isRehearsal)
+                .tourAnchor(.rec)
 
                 // Rehearsal: only the app records (the cameras do not); the take is marked "Rehearsal".
                 TransportButton(icon: "theatermasks", title: "REHEARSAL", color: .orange,
@@ -135,6 +150,7 @@ struct RecordView: View {
                 }
                 .keyboardShortcut("r", modifiers: [.command, .shift])
                 .disabled(isStopping || (controller.isRecording && !controller.isRehearsal))
+                .tourAnchor(.rehearsal)
                 .help("Rehearsal (S, ⇧⌘R): both pictures are recorded only by the app, marked as a rehearsal – no take number, the cameras' clip numbers stay. STOP ends it.")
 
                 Group {
@@ -151,6 +167,7 @@ struct RecordView: View {
                 }
                 .buttonStyle(.bordered)
                 .disabled(!recording)
+                .tourAnchor(.inOut)
 
                 Button { controller.clearMarks() } label: { Image(systemName: "xmark.circle").font(.title2) }
                     .buttonStyle(.borderless)
@@ -158,6 +175,7 @@ struct RecordView: View {
                     .disabled(!recording || controller.marks.isEmpty)
 
                 LiveEditControls(controller: controller, settings: settings, compact: compact, height: buttonHeight)
+                    .tourAnchor(.liveEdit)
                 if settings.monitorEnabled {
                     MonitorSoundControl(title: "Monitor sound", isOn: $settings.monitorAudioLive,
                                         volume: $settings.monitorAudioLiveVolume,
@@ -218,6 +236,9 @@ struct RecordView: View {
         if case .stopping = controller.state { return true }
         return false
     }
+
+    /// Space between the two camera pictures.
+    static let pictureGap: CGFloat = 12
 
 
     /// Two-camera projects: switch camera A or B off for a while – the other fills the screen and records alone.
@@ -324,7 +345,7 @@ struct CameraPanel: View {
     }
 
     var body: some View {
-        VStack(alignment: .center, spacing: 8) {
+        VStack(alignment: panelAlignment.horizontal, spacing: 8) {
             // One row when there is room; in a narrower window two rows (title · camera, then the
             // buttons and the clip number) – one row made the window content wider than the window.
             ViewThatFits(in: .horizontal) {
@@ -348,8 +369,21 @@ struct CameraPanel: View {
                         clipNumber(minFieldWidth: 110)
                     }
                 }
+                // Narrow window: buttons and clip number each on their own row.
+                VStack(spacing: 6) {
+                    HStack {
+                        cameraTitles.fixedSize()
+                        Spacer(minLength: 12)
+                        cameraPicker
+                    }
+                    HStack { picturButtons; Spacer(minLength: 0) }
+                    HStack { clipNumber(minFieldWidth: 90); Spacer(minLength: 0) }
+                }
             }
-            .frame(maxWidth: pictureWidth ?? .infinity)
+            .padding(.horizontal, Self.textInset)
+            .tourAnchor(.camera, enabled: channel.role == .a || !settings.isCameraOn(.a))
+            // As wide as the picture; a small picture would squeeze the buttons, so then half the window.
+            .frame(maxWidth: (pictureWidth ?? .infinity) >= Self.headerMinWidth ? pictureWidth : .infinity)
 
             CameraScreen(channel: channel, showWaveform: showWaveform, mask: settings.mask(channel.role),
                          rehearsal: controller.isRehearsal,
@@ -367,10 +401,12 @@ struct CameraPanel: View {
                 .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { pictureWidth = $0 }
 
             CameraInfoBar(settings: settings, role: channel.role)
+                .padding(.horizontal, Self.textInset)
                 .frame(maxWidth: pictureWidth ?? .infinity)
 
             if settings.showCameraSetup {
                 CameraSetupFields(setup: setupBinding, locked: controller.isRecording)
+                    .padding(.horizontal, Self.textInset)
                     .frame(maxWidth: pictureWidth.map { max($0, Self.infoMinWidth) } ?? .infinity, alignment: .leading)
             }
 
@@ -385,11 +421,21 @@ struct CameraPanel: View {
                     Text(error).font(.callout).foregroundStyle(.red)
                 }
             }
+            .padding(.horizontal, Self.textInset)
             // At least as wide as the numbers – a small picture must not wrap them (that would shrink it further).
             .frame(maxWidth: pictureWidth.map { max($0, Self.infoMinWidth) } ?? .infinity, alignment: .leading)
         }
-        .frame(maxWidth: .infinity)
+        // Two cameras: A to the right of its half, B to the left – the pictures meet in the middle.
+        .frame(maxWidth: .infinity, alignment: panelAlignment)
     }
+
+    private var panelAlignment: Alignment {
+        guard settings.isCameraOn(.a) && settings.isCameraOn(.b) else { return .center }
+        return channel.role == .a ? .trailing : .leading
+    }
+
+    /// Text above and below the picture stays this far from the window edge.
+    static let textInset: CGFloat = 8
 
     /// Camera's internal clip name (frozen value of the running take while recording).
     private var cameraClipBinding: Binding<String> {
@@ -436,6 +482,8 @@ struct CameraPanel: View {
     }
 
     static let infoMinWidth: CGFloat = 460
+    /// Below this picture width the camera buttons use the whole half of the window.
+    static let headerMinWidth: CGFloat = 620
 }
 
 /// Audio meter + captured / written / dropped frames – observes only the 10 Hz meters of the input.
@@ -452,22 +500,13 @@ struct ChannelMetersView: View {
         } else {
             AudioMeter(db: meters.audioLevelDB)
         }
-        if compact {
-            // Numbers in one line.
+        // Frame counts only when frames were lost – otherwise the space goes to the picture.
+        if stats.inputDropped > 0 || stats.writerDropped > 0 {
             HStack(spacing: 14) {
-                inlineStat("Captured", stats.framesCaptured)
-                inlineStat("Written", stats.framesWritten)
                 inlineStat("Dropped in", stats.inputDropped, alert: stats.inputDropped > 0)
                 inlineStat("Dropped write", stats.writerDropped, alert: stats.writerDropped > 0)
-            }
-            .font(.callout)
-            .lineLimit(1)
-        } else {
-            HStack(spacing: 16) {
-                stat("Captured", stats.framesCaptured)
-                stat("Written", stats.framesWritten)
-                stat("Dropped (input)", stats.inputDropped, alert: stats.inputDropped > 0)
-                stat("Dropped (write)", stats.writerDropped, alert: stats.writerDropped > 0)
+                inlineStat("Captured", stats.framesCaptured)
+                inlineStat("Written", stats.framesWritten)
             }
             .font(.callout)
             .lineLimit(1)
@@ -481,14 +520,6 @@ struct ChannelMetersView: View {
                 .foregroundStyle(alert ? .red : .primary)
         }
         .fixedSize()
-    }
-
-    private func stat(_ title: String, _ value: Int, alert: Bool = false) -> some View {
-        VStack(alignment: .leading) {
-            Text(title).foregroundStyle(.secondary)
-            Text("\(value)").font(.system(.title3, design: .monospaced))
-                .foregroundStyle(alert ? .red : .primary)
-        }
     }
 }
 

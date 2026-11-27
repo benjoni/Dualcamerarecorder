@@ -11,10 +11,10 @@
 		48FCDAA4CAF4337EB0D7D93D /* BackupManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = F26B18EEDBBAC2D21DB1389B /* BackupManager.swift */; };
 		3D6B891F11CC0CE302C654E7 /* DualCamRecorderApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 01DEF721423275B1A7F6323A /* DualCamRecorderApp.swift */; };
 		8E92C1CB1D499B3BA3D599C1 /* License.swift in Sources */ = {isa = PBXBuildFile; fileRef = E984455AA5BB686C032766A9 /* License.swift */; };
-		474A478C76CE825341F1A304 /* UpdateChecker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 98BF9789F2ED88859DE3B6A8 /* UpdateChecker.swift */; };
 		4069D153DC8A41A0EBB19E6A /* LiveViewServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 12488A3A64E60A6C38A73F10 /* LiveViewServer.swift */; };
 		F7D9437B767E7B118C8041E7 /* LocalName.swift in Sources */ = {isa = PBXBuildFile; fileRef = 161BB4F5FCBD0E08067AE87A /* LocalName.swift */; };
 		2C588EFFB2A5C116880E0887 /* ProjectStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD5109A5E98FE81FDE5290F5 /* ProjectStore.swift */; };
+		A27C5AD2D015DA91FF43F704 /* UpdateChecker.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5831AD212417D0E4FB6FC1D /* UpdateChecker.swift */; };
 		F8210A711DB9ABD5E216EB25 /* Watermark.swift in Sources */ = {isa = PBXBuildFile; fileRef = DBCDBAC9CD88357EB4571ADC /* Watermark.swift */; };
 		9702D5C78A7731A21798CE69 /* DLCapture.mm in Sources */ = {isa = PBXBuildFile; fileRef = A4CED7CFCAAD74CB7DEA1EED /* DLCapture.mm */; };
 		0D65B653BEADDAC430489682 /* AudioInterfaceCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 35B92947EAB2E7B6C5E54219 /* AudioInterfaceCapture.swift */; };
@@ -57,7 +57,6 @@
 		F838ACAD1CBFBCA534FF435B /* HelpView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A51EA3371A596E1124FF2760 /* HelpView.swift */; };
 		4914DEDBF3F8FD116CD59592 /* LUTView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5D0FC1AF1FA14CB6926CB7C /* LUTView.swift */; };
 		818B642C6D569274FE34A5AC /* LicenseView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7041C7D7D04B7C33F7FD852A /* LicenseView.swift */; };
-		440A308A9B7D9B1546D8D678 /* UpdateView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B8FB82367D1F8FA6B6A9314 /* UpdateView.swift */; };
 		157B03D891981EA9B8801EDB /* LiveViewPrint.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABBAD7C5CCF406EB3A40E906 /* LiveViewPrint.swift */; };
 		EE89B967555C804E880097C6 /* LiveViewSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1681762CBB9D0175B77FDC8E /* LiveViewSettings.swift */; };
 		9C38C3FC26E697763DF1A65B /* PlaybackView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 912ECBEF9548220CA52C8564 /* PlaybackView.swift */; };
@@ -65,6 +64,8 @@
 		50A9FEC0F6D9E21C7BAFB20F /* RecordView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7BD5BC128CE4428835DAFD64 /* RecordView.swift */; };
 		AFB0CBBE344EE4627C35B680 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 986E2D84EE22E38CEAA98268 /* SettingsView.swift */; };
 		78731ACF8C9C80C2CA5D1133 /* SlateView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00CB9D37D4DFB09AF75F5AE8 /* SlateView.swift */; };
+		52909CF795EEF563A388A586 /* TourView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8FF65908BD9FB48CADFA58F3 /* TourView.swift */; };
+		D4CE816A4A7832718DC422BD /* UpdateView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B433D028D11A501C0DF5A803 /* UpdateView.swift */; };
 		DABB2B61594260C281D4EE10 /* WelcomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34B270A5E1E1DDA6C264C0E4 /* WelcomeView.swift */; };
 		7445CCBC7A03D5596183C4C3 /* AVFoundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 120A3B9C5DB6AAD59FDAD4C2 /* AVFoundation.framework */; };
 		7F98A92897F334CE0D2B8328 /* CoreMedia.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B012EC397DCF3D447BBEBEBB /* CoreMedia.framework */; };
@@ -79,10 +80,10 @@
 		F26B18EEDBBAC2D21DB1389B /* BackupManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupManager.swift; sourceTree = "<group>"; };
 		01DEF721423275B1A7F6323A /* DualCamRecorderApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DualCamRecorderApp.swift; sourceTree = "<group>"; };
 		E984455AA5BB686C032766A9 /* License.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = License.swift; sourceTree = "<group>"; };
-		98BF9789F2ED88859DE3B6A8 /* UpdateChecker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdateChecker.swift; sourceTree = "<group>"; };
 		12488A3A64E60A6C38A73F10 /* LiveViewServer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveViewServer.swift; sourceTree = "<group>"; };
 		161BB4F5FCBD0E08067AE87A /* LocalName.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalName.swift; sourceTree = "<group>"; };
 		CD5109A5E98FE81FDE5290F5 /* ProjectStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectStore.swift; sourceTree = "<group>"; };
+		B5831AD212417D0E4FB6FC1D /* UpdateChecker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdateChecker.swift; sourceTree = "<group>"; };
 		DBCDBAC9CD88357EB4571ADC /* Watermark.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Watermark.swift; sourceTree = "<group>"; };
 		A11E4BF0364B81E5DAC6AAD8 /* DLCapture.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = DLCapture.h; sourceTree = "<group>"; };
 		A4CED7CFCAAD74CB7DEA1EED /* DLCapture.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = DLCapture.mm; sourceTree = "<group>"; };
@@ -127,7 +128,6 @@
 		A51EA3371A596E1124FF2760 /* HelpView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HelpView.swift; sourceTree = "<group>"; };
 		D5D0FC1AF1FA14CB6926CB7C /* LUTView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LUTView.swift; sourceTree = "<group>"; };
 		7041C7D7D04B7C33F7FD852A /* LicenseView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LicenseView.swift; sourceTree = "<group>"; };
-		7B8FB82367D1F8FA6B6A9314 /* UpdateView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdateView.swift; sourceTree = "<group>"; };
 		ABBAD7C5CCF406EB3A40E906 /* LiveViewPrint.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveViewPrint.swift; sourceTree = "<group>"; };
 		1681762CBB9D0175B77FDC8E /* LiveViewSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveViewSettings.swift; sourceTree = "<group>"; };
 		912ECBEF9548220CA52C8564 /* PlaybackView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackView.swift; sourceTree = "<group>"; };
@@ -135,6 +135,8 @@
 		7BD5BC128CE4428835DAFD64 /* RecordView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecordView.swift; sourceTree = "<group>"; };
 		986E2D84EE22E38CEAA98268 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		00CB9D37D4DFB09AF75F5AE8 /* SlateView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SlateView.swift; sourceTree = "<group>"; };
+		8FF65908BD9FB48CADFA58F3 /* TourView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TourView.swift; sourceTree = "<group>"; };
+		B433D028D11A501C0DF5A803 /* UpdateView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdateView.swift; sourceTree = "<group>"; };
 		34B270A5E1E1DDA6C264C0E4 /* WelcomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WelcomeView.swift; sourceTree = "<group>"; };
 		120A3B9C5DB6AAD59FDAD4C2 /* AVFoundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AVFoundation.framework; path = System/Library/Frameworks/AVFoundation.framework; sourceTree = SDKROOT; };
 		B012EC397DCF3D447BBEBEBB /* CoreMedia.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreMedia.framework; path = System/Library/Frameworks/CoreMedia.framework; sourceTree = SDKROOT; };
@@ -184,10 +186,10 @@
 				F26B18EEDBBAC2D21DB1389B /* BackupManager.swift */,
 				01DEF721423275B1A7F6323A /* DualCamRecorderApp.swift */,
 				E984455AA5BB686C032766A9 /* License.swift */,
-				98BF9789F2ED88859DE3B6A8 /* UpdateChecker.swift */,
 				12488A3A64E60A6C38A73F10 /* LiveViewServer.swift */,
 				161BB4F5FCBD0E08067AE87A /* LocalName.swift */,
 				CD5109A5E98FE81FDE5290F5 /* ProjectStore.swift */,
+				B5831AD212417D0E4FB6FC1D /* UpdateChecker.swift */,
 				DBCDBAC9CD88357EB4571ADC /* Watermark.swift */,
 			);
 			path = App;
@@ -288,7 +290,6 @@
 				A51EA3371A596E1124FF2760 /* HelpView.swift */,
 				D5D0FC1AF1FA14CB6926CB7C /* LUTView.swift */,
 				7041C7D7D04B7C33F7FD852A /* LicenseView.swift */,
-				7B8FB82367D1F8FA6B6A9314 /* UpdateView.swift */,
 				ABBAD7C5CCF406EB3A40E906 /* LiveViewPrint.swift */,
 				1681762CBB9D0175B77FDC8E /* LiveViewSettings.swift */,
 				912ECBEF9548220CA52C8564 /* PlaybackView.swift */,
@@ -296,6 +297,8 @@
 				7BD5BC128CE4428835DAFD64 /* RecordView.swift */,
 				986E2D84EE22E38CEAA98268 /* SettingsView.swift */,
 				00CB9D37D4DFB09AF75F5AE8 /* SlateView.swift */,
+				8FF65908BD9FB48CADFA58F3 /* TourView.swift */,
+				B433D028D11A501C0DF5A803 /* UpdateView.swift */,
 				34B270A5E1E1DDA6C264C0E4 /* WelcomeView.swift */,
 			);
 			path = Views;
@@ -404,10 +407,10 @@
 				48FCDAA4CAF4337EB0D7D93D /* BackupManager.swift in Sources */,
 				3D6B891F11CC0CE302C654E7 /* DualCamRecorderApp.swift in Sources */,
 				8E92C1CB1D499B3BA3D599C1 /* License.swift in Sources */,
-				474A478C76CE825341F1A304 /* UpdateChecker.swift in Sources */,
 				4069D153DC8A41A0EBB19E6A /* LiveViewServer.swift in Sources */,
 				F7D9437B767E7B118C8041E7 /* LocalName.swift in Sources */,
 				2C588EFFB2A5C116880E0887 /* ProjectStore.swift in Sources */,
+				A27C5AD2D015DA91FF43F704 /* UpdateChecker.swift in Sources */,
 				F8210A711DB9ABD5E216EB25 /* Watermark.swift in Sources */,
 				9702D5C78A7731A21798CE69 /* DLCapture.mm in Sources */,
 				0D65B653BEADDAC430489682 /* AudioInterfaceCapture.swift in Sources */,
@@ -450,7 +453,6 @@
 				F838ACAD1CBFBCA534FF435B /* HelpView.swift in Sources */,
 				4914DEDBF3F8FD116CD59592 /* LUTView.swift in Sources */,
 				818B642C6D569274FE34A5AC /* LicenseView.swift in Sources */,
-				440A308A9B7D9B1546D8D678 /* UpdateView.swift in Sources */,
 				157B03D891981EA9B8801EDB /* LiveViewPrint.swift in Sources */,
 				EE89B967555C804E880097C6 /* LiveViewSettings.swift in Sources */,
 				9C38C3FC26E697763DF1A65B /* PlaybackView.swift in Sources */,
@@ -458,6 +460,8 @@
 				50A9FEC0F6D9E21C7BAFB20F /* RecordView.swift in Sources */,
 				AFB0CBBE344EE4627C35B680 /* SettingsView.swift in Sources */,
 				78731ACF8C9C80C2CA5D1133 /* SlateView.swift in Sources */,
+				52909CF795EEF563A388A586 /* TourView.swift in Sources */,
+				D4CE816A4A7832718DC422BD /* UpdateView.swift in Sources */,
 				DABB2B61594260C281D4EE10 /* WelcomeView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -487,7 +491,7 @@
 					"DEBUG=1",
 					"$(inherited)",
 				);
-				MACOSX_DEPLOYMENT_TARGET = 13.0;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
 				ONLY_ACTIVE_ARCH = YES;
 				SDKROOT = macosx;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
@@ -514,7 +518,7 @@
 				GCC_C_LANGUAGE_STANDARD = gnu17;
 				GCC_NO_COMMON_BLOCKS = YES;
 				GCC_OPTIMIZATION_LEVEL = s;
-				MACOSX_DEPLOYMENT_TARGET = 13.0;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
 				SDKROOT = macosx;
 				SWIFT_COMPILATION_MODE = wholemodule;
 				SWIFT_OPTIMIZATION_LEVEL = "-O";

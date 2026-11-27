@@ -173,3 +173,39 @@ private struct SDILogRow: View {
         channel.setSDILog(folder.appendingPathComponent("SDI_LOG_\(TakeNaming.sanitize(name))_\(f.string(from: Date())).TXT"))
     }
 }
+
+/// Red warning when the two cameras send different frame rates (25p and 24p, 50i and 25p …):
+/// their clips would drift apart in playback, edit and the live cut. Beeps once when it appears.
+struct FrameRateMismatchBanner: View {
+    @ObservedObject var a: CameraChannel
+    @ObservedObject var b: CameraChannel
+    @ObservedObject var settings: AppSettings
+
+    var body: some View {
+        Group {
+            if let text = mismatch {
+                HStack(spacing: 10) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                    Text(text).font(.title3.weight(.bold))
+                }
+                .foregroundStyle(.white)
+                .padding(.horizontal, 16).padding(.vertical, 8)
+                .background(Capsule().fill(Color.red))
+                .help("The two cameras run at different frame rates – their clips will not stay in sync in playback, edit and the live cut. Set both cameras to the same frame rate.")
+                .padding(10)
+            }
+        }
+        .task(id: mismatch != nil) {
+            if mismatch != nil { NSSound(named: "Basso")?.play() }
+        }
+    }
+
+    /// "Frame rates differ: A 25p · B 24p", nil when they match or a camera has no signal / is off.
+    private var mismatch: String? {
+        guard settings.isCameraOn(.a), settings.isCameraOn(.b),
+              let fa = a.format, let fb = b.format,
+              fa.rateLabel != fb.rateLabel else { return nil }
+        let names = settings.cameraNames
+        return "Frame rates differ: \(names.a) \(fa.rateLabel) · \(names.b) \(fb.rateLabel)"
+    }
+}

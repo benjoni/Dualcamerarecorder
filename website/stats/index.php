@@ -1,6 +1,6 @@
 <?php
 // Visit statistics for Benjoni – behind a password (stats/password.php on the server, not in git).
-// Last 30 days: views, visitors, where they came from, Buy clicks → payments → purchases.
+// Chosen period (default last 30 days): views, visitors, where they came from, Buy clicks → payments → purchases.
 
 declare(strict_types=1);
 require __DIR__ . '/lib.php';
@@ -61,6 +61,11 @@ form.login { display: grid; gap: 12px; max-width: 320px; }
 input { font: inherit; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line); background: #202023; color: var(--ink); }
 button { font: inherit; font-weight: 700; padding: 10px 14px; border-radius: 8px; border: 0; background: var(--tally); color: #fff; cursor: pointer; }
 .err { color: #ffb3ad; }
+form.period { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.chip { text-decoration: none; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); font-size: 14px; }
+.chip:hover { border-color: var(--muted); } .chip.on { background: var(--tally); border-color: var(--tally); color: #fff; }
+.custom { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-left: auto; font-size: 14px; color: var(--muted); }
+.custom input { padding: 6px 8px; font-size: 14px; } .custom button { padding: 7px 14px; font-size: 14px; }
 </style>
 </head>
 <body>
@@ -73,11 +78,31 @@ button { font: inherit; font-weight: 700; padding: 10px 14px; border-radius: 8px
     <?php if ($problem): ?><span class="err"><?= h($problem) ?></span><?php endif; ?>
   </form>
 <?php else:
-    $days = stats_days(30);
+    // Period: ?from=YYYY-MM-DD&to=YYYY-MM-DD (UTC days, both included), default the last 30 days.
+    $today = gmdate('Y-m-d');
+    $valid = fn($v) => is_string($v) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $v) && checkdate((int)substr($v, 5, 2), (int)substr($v, 8, 2), (int)substr($v, 0, 4));
+    $ago = fn(int $n) => gmdate('Y-m-d', time() - $n * 86400);
+    $to = $valid($_GET['to'] ?? null) ? min($_GET['to'], $today) : $today;
+    $from = $valid($_GET['from'] ?? null) ? $_GET['from'] : gmdate('Y-m-d', strtotime("$to 00:00:00 UTC") - 29 * 86400);
+    if ($from > $to) { [$from, $to] = [$to, $from]; }
+    if ($from < '2025-01-01') { $from = '2025-01-01'; }
+    if ((strtotime($to) - strtotime($from)) / 86400 > 730) { $from = gmdate('Y-m-d', strtotime("$to 00:00:00 UTC") - 730 * 86400); }
+    $presets = [
+        'Today'      => [$today, $today],
+        '7 days'     => [$ago(6), $today],
+        '30 days'    => [$ago(29), $today],
+        '90 days'    => [$ago(89), $today],
+        'This month' => [gmdate('Y-m-01'), $today],
+        'Last month' => [gmdate('Y-m-01', strtotime('first day of last month')), gmdate('Y-m-t', strtotime('first day of last month'))],
+        'This year'  => [gmdate('Y-01-01'), $today],
+    ];
+    $fmt = fn(string $d) => date('j M Y', strtotime($d));
+    $periodLabel = $from === $to ? $fmt($from) : $fmt($from) . ' – ' . $fmt($to);
+    $days = stats_range($from, $to);
+    $dayCount = count($days);
     $sum = fn(string $key) => array_sum(array_map(fn($d) => $key === 'visitors' ? count($d['visitors']) : $d[$key], $days));
     $event = fn(array $d, string $e) => (int)($d['events'][$e] ?? 0);
     $eventSum = fn(string $e) => array_sum(array_map(fn($d) => $event($d, $e), $days));
-    $last7 = array_slice($days, 0, 7, true);
     $refs = []; $pages = []; $countryViews = []; $countryVisitors = [];
     foreach ($days as $d) {
         foreach ($d['countries'] as $c => $n) { $countryViews[$c] = ($countryViews[$c] ?? 0) + $n; }
@@ -91,13 +116,23 @@ button { font: inherit; font-weight: 700; padding: 10px 14px; border-radius: 8px
     $maxViews = max(1, ...array_values(array_map(fn($d) => $d['views'], $days)));
 ?>
   <div style="display:flex;justify-content:space-between;align-items:baseline;gap:16px;flex-wrap:wrap">
-    <h1>Visits · last 30 days</h1>
+    <h1>Visits · <?= h($periodLabel) ?></h1>
     <span class="muted">dualrecorder.benjoni.com · days in UTC · <a href="?logout">log out</a></span>
   </div>
+  <form class="period" method="get">
+    <?php foreach ($presets as $label => [$pf, $pt]): ?>
+      <a class="chip<?= ($pf === $from && $pt === $to) ? ' on' : '' ?>" href="?from=<?= $pf ?>&amp;to=<?= $pt ?>"><?= h($label) ?></a>
+    <?php endforeach; ?>
+    <span class="custom">
+      <label>From <input type="date" name="from" value="<?= h($from) ?>" min="2025-01-01" max="<?= $today ?>"></label>
+      <label>to <input type="date" name="to" value="<?= h($to) ?>" min="2025-01-01" max="<?= $today ?>"></label>
+      <button type="submit">Show</button>
+    </span>
+  </form>
   <div class="tiles">
-    <div class="tile"><b><?= $sum('visitors') ?></b><span>Visitors (30 days)</span></div>
-    <div class="tile"><b><?= array_sum(array_map(fn($d) => count($d['visitors']), $last7)) ?></b><span>Visitors (7 days)</span></div>
-    <div class="tile"><b><?= $sum('views') ?></b><span>Page views (30 days)</span></div>
+    <div class="tile"><b><?= $sum('visitors') ?></b><span>Visitors (<?= $dayCount ?> <?= $dayCount === 1 ? 'day' : 'days' ?>)</span></div>
+    <div class="tile"><b><?= round($sum('visitors') / max(1, $dayCount), 1) ?></b><span>Visitors per day</span></div>
+    <div class="tile"><b><?= $sum('views') ?></b><span>Page views</span></div>
     <div class="tile"><b><?= $eventSum('buy') ?></b><span>Buy / Pricing clicks</span></div>
     <div class="tile"><b><?= $eventSum('checkout') ?></b><span>Payment page opened</span></div>
     <div class="tile"><b><?= $eventSum('purchase') ?></b><span>Paid</span></div>

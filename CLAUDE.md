@@ -67,4 +67,5 @@ xcodebuild -project DualCamRecorder.xcodeproj -scheme DualCamRecorder -configura
   - `-diskTestProject … -diskTestDir …` – nahráva, kým sa projektový disk neodpojí (test s .dmg).
   - `-editExportTestProject … -editExportTestDir …`, `-playbackEndTestProject … -playbackEndTestDir …`.
   - Simulácia: `-simCameraRec <s>`, `-simNoRecFlag YES`, `-simStreamRestart <s>`, `-debugWriteDelay <s>`.
+    `-simFpsA <fps>` / `-simFpsB <fps>` – iné fps simulovanej kamery (test varovania „Frame rates differ“).
 - Obsah nahratých súborov kontroluj cez `ffprobe` / `ffmpeg` (snímka do PNG).

@@ -122,9 +122,15 @@ function stats_event(string $name): void {
 
 /** Days of the last $days days, newest first: [day => data]. */
 function stats_days(int $days): array {
+    $to = gmdate('Y-m-d');
+    return stats_range(gmdate('Y-m-d', time() - ($days - 1) * 86400), $to);
+}
+
+/** Days from $from to $to (Y-m-d, UTC, both included), newest first: [day => data]. */
+function stats_range(string $from, string $to): array {
     $out = [];
-    for ($i = 0; $i < $days; $i++) {
-        $day = gmdate('Y-m-d', time() - $i * 86400);
+    for ($t = strtotime("$to 00:00:00 UTC"), $end = strtotime("$from 00:00:00 UTC"); $t >= $end; $t -= 86400) {
+        $day = gmdate('Y-m-d', $t);
         $data = json_decode((string)@file_get_contents(stats_dir() . "/$day.json"), true);
         $out[$day] = (is_array($data) ? $data : []) + ['views' => 0, 'visitors' => [], 'refs' => [], 'pages' => [], 'countries' => [], 'events' => []];
     }

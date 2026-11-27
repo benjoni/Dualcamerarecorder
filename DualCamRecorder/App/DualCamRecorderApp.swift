@@ -413,7 +413,10 @@ struct DualCamRecorderApp: App {
         }
         .defaultSize(width: 1500, height: 950)
         .commands {
-            CommandGroup(replacing: .help) { HelpMenuButton() }
+            CommandGroup(replacing: .help) {
+                HelpMenuButton()
+                ShowTourMenuButton(projects: model.projects)
+            }
             CommandGroup(after: .appInfo) {
                 LicenseMenuButton()
                 UpdateMenuButton()
@@ -486,6 +489,12 @@ struct ContentView: View {
             applyActivity()
         }
         .onAppear { installTabKeys() }
+        // The tour points at the Record tab: show it (with all controls) while a bubble is open.
+        .onReceive(Tour.shared.$step) { step in
+            guard let step, step != .newProject, projects.current != nil else { return }
+            tab = 0
+            screensOnly = false
+        }
         // No valid license, or only a few days left: the License window opens at launch.
         .onAppear {
             let license = License.shared
@@ -495,6 +504,7 @@ struct ContentView: View {
         }
         #if DEBUG
         .task { await runSnapshotsIfRequested() }
+        .task { await openTourProjectIfRequested() }
         .task { await runDiskTestIfRequested() }
         .task { await runTriggerTestIfRequested() }
         .task { await runLiveEditTestIfRequested() }
@@ -568,9 +578,11 @@ struct ContentView: View {
                     }
                     .toggleStyle(SegmentToggleStyle(width: 180, minHeight: 38))
                     .font(.title3.weight(.semibold))
+                    .tourAnchor(.tabs)
                     .padding(.top, 8)
                     if tab == 0 {
                         RecordView(controller: model.recorder, settings: model.settings, backup: model.backup)
+                            .onAppear { Tour.shared.recordAppeared() }
                     } else if tab == 1 {
                         PlaybackView(library: model.library, player: model.player, settings: model.settings,
                                      timeline: model.timeline)
@@ -628,6 +640,7 @@ struct ContentView: View {
                     Label("Export PDF…", systemImage: "doc.richtext")
                         .labelStyle(.titleAndIcon)
                 }
+                .tourAnchor(.exportPDF)
                 .keyboardShortcut("p", modifiers: [.command, .shift])
                 .help("Clip report by shooting day, with pictures (⇧⌘P)")
                 .disabled(model.recorder.isRecording)
@@ -639,6 +652,7 @@ struct ContentView: View {
                     Label("Project settings", systemImage: "gearshape")
                         .labelStyle(.titleAndIcon)
                 }
+                .tourAnchor(.projectSettings)
                 .keyboardShortcut(",", modifiers: [.command, .option])
                 .help("Cameras, codec, audio of this project (⌥⌘,)")
             }
@@ -648,6 +662,7 @@ struct ContentView: View {
                         .labelStyle(.titleAndIcon)
                 }
                 .toggleStyle(.button)
+                .tourAnchor(.waveform)
                 .keyboardShortcut("w", modifiers: [.command, .shift])
                 .help("Luma waveform over each picture (⇧⌘W)")
             }
@@ -661,6 +676,7 @@ struct ContentView: View {
                     Label("Help", systemImage: "questionmark.circle")
                         .labelStyle(.titleAndIcon)
                 }
+                .tourAnchor(.help)
                 .help("Keyboard shortcuts, symbols and file names (⌘?)")
             }
             ToolbarItem(placement: .primaryAction) {
@@ -671,6 +687,7 @@ struct ContentView: View {
                           systemImage: screensOnly ? "slider.horizontal.3" : "rectangle.split.2x1")
                         .labelStyle(.titleAndIcon)
                 }
+                .tourAnchor(.screensOnly)
                 .keyboardShortcut("f", modifiers: [.command])
                 .help(screensOnly ? "Show all controls (⌘F)" : "Hide everything except the pictures (⌘F)")
             }
@@ -759,6 +776,14 @@ struct ContentView: View {
 
 #if DEBUG
 extension ContentView {
+    /// Debug only: `-tourOpenProject <name>` opens the project after 2 s (test of the tour, with `-tourStep <n>`).
+    @MainActor
+    func openTourProjectIfRequested() async {
+        guard let name = UserDefaults.standard.string(forKey: "tourOpenProject") else { return }
+        try? await Task.sleep(nanoseconds: 2_000_000_000)
+        if let entry = projects.projects.first(where: { $0.project.name == name }) { model.open(entry) }
+    }
+
     /// Debug only: `-snapshotDir <folder> -snapshotProject <name>` opens the project, saves pictures of the
     /// window for Record / Playback / Edit (drawn by the app itself, works without screen capture) and quits.
     @MainActor

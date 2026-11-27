@@ -56,6 +56,18 @@ Rozhranie aplikácie je **v angličtine** (Record / Playback / Slate …); tento
   nastavenia kamery sa už nezalamujú pod úzkym obrazom – obraz je v malom okne zhruba 2× väčší.
 - Čo najväčší obraz: ⌘F (Screens only) alebo skryť Camera Settings.
 
+### Sprievodca pri prvom spustení
+- Prvé spustenie: na zozname projektov bublina pri **New project…**; po otvorení prvého projektu 12 bublín na záložke
+  Record (záložky, Project settings, panel kamery, REC, Rehearsal, IN/OUT, Live edit, slate, Waveform, Screens only,
+  Export PDF, Help) s Back / Next / Skip tour. Znova: **Help → Show Tour** (`Views/TourView.swift`).
+- Pri automatických testoch a snímkach sa neukáže. Debug: `-tourOpenProject <názov>` otvorí projekt, `-tourStep <n>`
+  ukáže krok n, `-noTour YES` ho vypne.
+
+### Rozdielne fps kamier
+- Keď kamery posielajú iný počet snímok za sekundu alebo jedna je prekladaná (25p a 24p, 50i a 25p …), nad
+  obrazmi je červený pruh **Frame rates differ: A 25p · B 24p** a zaznie zvuk (aj v Screens only). Nahrávanie
+  nebráni – klipy by sa ale pri prehrávaní, strihu a živom strihu rozchádzali.
+
 ### Obraz bez signálu
 - Kamera bez vstupu (Unassigned) alebo bez signálu (No signal) ukazuje namiesto čierneho / zamrznutého
   obrazu logo BENJONI (kreslené vektorovo, `BenjoniLogo` v `Components.swift`).

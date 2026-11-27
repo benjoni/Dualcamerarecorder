@@ -147,11 +147,10 @@ struct HelpView: View {
                 }
 
                 section("Numbers") {
-                    term("Captured / Written", "Frames received from the camera / frames saved to the file")
-                    term("Dropped (input)", "Frames the camera input lost – red when above 0")
-                    term("Dropped (write)", "Frames the disk could not save in time – red when above 0 (also the orange “Disk too slow”)")
+                    term("Dropped in / write", "Shown under the picture only when frames were lost (red), with Captured / Written: the camera input lost frames, or the disk could not save them in time (also the orange “Disk too slow”)")
                     term("Start offset B−A", "After STOP: how much later camera B started than camera A, in milliseconds")
                     term("A/B out of sync", "Playback: the two clips drifted apart by more than one frame")
+                    term("Frame rates differ", "Red bar above the pictures (with a sound): the two cameras send different frame rates, e.g. 25p and 24p – set them to the same, otherwise the clips drift apart")
                     term("IN · OUT · DUR", "Marked points and the length between them. Several ranges: IN starts a range, OUT closes it, the next IN starts another one; Loop IN/OUT plays only these ranges, one after another")
                     term("Loop  NO · IN/OUT · CLIP", "Playback: play once / repeat IN → OUT / repeat the whole clip")
                     term("Recording time left", "Estimate from the free disk space and the current codec")

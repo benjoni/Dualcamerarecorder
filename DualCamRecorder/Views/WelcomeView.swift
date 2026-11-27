@@ -82,6 +82,8 @@ struct WelcomeView: View {
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
             .keyboardShortcut("n", modifiers: [.command])
+            .tourAnchor(.newProject)
+            .onAppear { Tour.shared.welcomeAppeared() }
 
             Button {
                 openExistingFolder()

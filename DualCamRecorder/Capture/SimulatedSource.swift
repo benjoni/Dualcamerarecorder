@@ -25,7 +25,7 @@ final class SimulatedSource: VideoSource {
     private let label: String
     private let phaseOffset: Double          // fraction of a frame
     private let audioChannels: Int
-    private let fps: Int32 = 25
+    private let fps: Int32
     private let width = 1920
     private let height = 1080
     private let hue: CGFloat
@@ -36,8 +36,9 @@ final class SimulatedSource: VideoSource {
     private var background: [UInt8] = []
     private var lastIndex: Int64 = -1
 
-    init(label: String, phaseOffset: Double, audioChannels: Int, hue: CGFloat) {
+    init(label: String, phaseOffset: Double, audioChannels: Int, hue: CGFloat, fps: Int32 = 25) {
         self.label = label
+        self.fps = fps
         self.displayName = "Simulated input \(label)"
         self.phaseOffset = phaseOffset
         self.audioChannels = audioChannels

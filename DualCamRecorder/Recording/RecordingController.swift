@@ -253,6 +253,12 @@ final class RecordingController: NSObject, ObservableObject, DLDeviceBrowserDele
         applyAssignment(role: .b)
     }
 
+    /// Simulated camera's frame rate: 25, or `-simFpsA 24` / `-simFpsB 30` (test of the frame rate warning).
+    private static func simulatedFps(_ role: CameraRole) -> Int32 {
+        let value = UserDefaults.standard.integer(forKey: role == .a ? "simFpsA" : "simFpsB")
+        return (1...120).contains(value) ? Int32(value) : 25
+    }
+
     private func applyAssignment(role: CameraRole) {
         let ch = channel(role)
         ch.setSource(nil)
@@ -263,7 +269,8 @@ final class RecordingController: NSObject, ObservableObject, DLDeviceBrowserDele
             ch.setSource(SimulatedSource(label: settings.cameraNames.name(role),
                                          phaseOffset: role == .a ? 0 : 0.4,
                                          audioChannels: settings.audioChannels,
-                                         hue: role == .a ? 0.6 : 0.08))
+                                         hue: role == .a ? 0.6 : 0.08,
+                                         fps: Self.simulatedFps(role)))
             return
         }
         guard let descriptor = devices.first(where: { $0.identifier == id }) else { return }

@@ -22,11 +22,16 @@ struct VideoFormatInfo: Equatable {
         frameDuration.seconds > 0 ? 1.0 / frameDuration.seconds : 0
     }
 
-    var displayString: String {
+    /// "25p", "23.976p", "50i" – what must match between the two cameras.
+    var rateLabel: String { fpsString + (interlaced ? "i" : "p") }
+
+    private var fpsString: String {
         let fps = frameRate
-        let fpsString = abs(fps - fps.rounded()) < 0.001 ? String(format: "%.0f", fps) : String(format: "%.3f", fps)
-        let scan = interlaced ? "i" : "p"
-        var parts = ["\(width)×\(height)\(scan)\(fpsString)"]
+        return abs(fps - fps.rounded()) < 0.001 ? String(format: "%.0f", fps) : String(format: "%.3f", fps)
+    }
+
+    var displayString: String {
+        var parts = ["\(width)×\(height)\(interlaced ? "i" : "p")\(fpsString)"]
         parts.append(rgb444 ? "RGB 4:4:4" : "YUV 4:2:2")
         if bitDepth > 0 { parts.append("\(bitDepth)-bit") }
         parts.append("[\(modeName)]")
