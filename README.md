@@ -30,16 +30,21 @@ Rozhranie aplikácie je **v angličtine** (Record / Playback / Slate …); tento
 - Tlačidlo **Projects** v lište sa vráti na úvod (nie počas nahrávania).
 
 ### Licencia (DualCamRecorder → License…, riadok vľavo dole na úvodnej stránke)
-- Release build nahráva len s platnou licenciou **pre tento Mac**. Bez nej sa dajú otvárať projekty, prehrávať,
-  strihať aj exportovať – vypnuté je iba nahrávanie (REC, záber od kamery, skúška).
+- Bez platnej licencie **pre tento Mac** funguje všetko, ale do obrazu sa vpáli logo BENJONI (dvojité B)
+  s „DualCamRecorder · Unlicensed · dualrecorder.benjoni.com“ – obrazovka, monitor, telefóny aj nahraný súbor
+  (`PictureAdjuster` + `Watermark.logo`). Po importe licencie logo hneď zmizne. Debug: `-requireLicense YES`,
+  `-licenseFile <cesta>` namiesto nainštalovanej licencie.
 - Okno License ukáže **ID tohto Macu** (16 znakov, z hardvérového UUID – po reinštalácii macOS ostáva) s tlačidlom
   Copy. Licenciu (súbor `.dcrlicense`) importuješ tlačidlom Import License… alebo ho pretiahneš do okna.
 - Licencia je podpísaná (Ed25519), appka má len verejný kľúč – súbor sa nedá upraviť ani preniesť na iný Mac.
   Pri vrátení dátumu v Macu dozadu o viac ako deň sa nahrávanie vypne, kým sa dátum neopraví.
 - 7 dní pred koncom sa okno License otvorí pri štarte a riadok na úvodnej stránke je oranžový.
-- **14-dňová skúška z webu** (`website/buy/trial.php`, formulár v sekcii „Try it“): zákazník zadá ID Macu, meno
-  a e-mail, licencia „Meno (trial)“ na 14 dní mu príde e-mailom. Jedna skúška na Mac aj na e-mail, najviac 3 za
-  deň z jednej IP, skryté pole proti botom. Záznam v `buy/data/trials.csv` a `shop.log`, v štatistikách „Trials sent“.
+- **Predaj:** doživotná licencia 200 € + DPH jednorazovo (Stripe Checkout, `PRICE_LIFETIME` v `buy/config.php`).
+  Webhook `checkout.session.completed` vyrobí licenciu na 100 rokov (appka ukáže „Lifetime license“) a pošle ju
+  e-mailom. Staré predplatné (`invoice.paid`) kód ešte vie spracovať.
+- 14-dňová skúška (`website/buy/trial.php`) sa už nepoužíva – web ponúka voľné stiahnutie s logom v obraze.
+- Licenciu ručne: appka **DCR License Maker** (`tools/LicenseMaker/build.sh` → `~/Applications`, alias na ploche)
+  alebo príkazový riadok nižšie.
 - Dlhšiu skúšku vyrobíš ručne z ID, ktoré ti tester pošle (počet dní podľa seba):
   `swift tools/make_license.swift --name "Meno" --mac ABCD-EFGH-JKMN-PQRS --days 30` → súbor na ploche.
 - Podpisový kľúč: `~/Library/Application Support/DualCamRecorder License Key/private.key` – **nie je v gite,

@@ -5,7 +5,8 @@
 //  Licence for one Mac with an expiry date (testers now, customers later). The licence is a small text file
 //  (.dcrlicense) made with tools/make_license.swift from the Mac ID shown in the app, signed with Benjoni's
 //  private key (Ed25519); the app only holds the public key, so a licence cannot be made or changed here.
-//  Without a valid licence the app still opens projects, plays, edits and exports – only recording is blocked.
+//  Without a valid licence everything works, but the DualCamRecorder logo is burned into every picture – screen,
+//  monitor, phones and the recording (PictureAdjuster, Watermark.logo).
 //  Release builds always need it; Debug builds only with -requireLicense YES (tests).
 //
 
@@ -43,7 +44,12 @@ final class License: ObservableObject {
         machineID = Self.machineID()
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Application Support")
-        self.file = file ?? support.appendingPathComponent("DualCamRecorder/License.dcrlicense")
+        var installed = support.appendingPathComponent("DualCamRecorder/License.dcrlicense")
+        #if DEBUG
+        // Tests: -licenseFile <path> instead of the installed licence of this Mac.
+        if let path = UserDefaults.standard.string(forKey: "licenseFile") { installed = URL(fileURLWithPath: path) }
+        #endif
+        self.file = file ?? installed
         refresh()
     }
 
@@ -57,22 +63,22 @@ final class License: ObservableObject {
     }
 
     var isValid: Bool { if case .valid = state { return true } else { return false } }
-    var allowsRecording: Bool { !isRequired || isValid }
+    /// The logo goes into the pictures (and the recording) for this state.
+    func showsLogo(for state: State) -> Bool {
+        if case .valid = state { return false }
+        return isRequired
+    }
+
+    /// Bought once (the shop makes it for 100 years): shown as "Lifetime", no end date.
+    var isLifetime: Bool { (daysLeft ?? 0) > 365 * 50 }
+    /// The shop on the website.
+    static let buyURL = URL(string: "https://dualrecorder.benjoni.com/#buy")!
 
     /// Days left, counting the day that has begun (a 30-day licence shows 30, its last day 1); nil without a
     /// valid licence.
     var daysLeft: Int? {
         guard case .valid(_, let expires) = state else { return nil }
         return max(1, Int(ceil(expires.timeIntervalSinceNow / 86_400)))
-    }
-
-    /// Shown instead of starting a take.
-    var blockedMessage: String {
-        switch state {
-        case .expired: return "The license has expired – recording is off. DualCamRecorder → License…"
-        case .clockSetBack: return "The Mac's date was set back – recording is off. Correct the date and time."
-        default: return "No valid license for this Mac – recording is off. DualCamRecorder → License…"
-        }
     }
 
     /// Reads and checks the installed licence (launch, before each take, after importing).

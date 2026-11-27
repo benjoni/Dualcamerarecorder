@@ -3,7 +3,7 @@
 //  DualCamRecorder
 //
 //  Picture adjustments set on the Record tab that become part of the recording: the LUT and the aspect ratio mask
-//  (crop). Applied to every frame of an input before the screen, the monitor, the phones and the file – Playback and
+//  (crop) – and, without a licence, the DualCamRecorder logo (Watermark.logo). Applied to every frame of an input before the screen, the monitor, the phones and the file – Playback and
 //  Edit then show the clip exactly as recorded, nothing to set there.
 //
 //  The frame keeps its size and pixel format (e.g. 1920×1080, 2vuy or v210). The LUT is applied first (GPU, through
@@ -26,17 +26,21 @@ final class PictureAdjuster {
         var maskOpacity = 1.0
         /// LUT burned into the picture (nil = none).
         var lut: CubeLUT?
+        /// The DualCamRecorder logo over the middle of the picture (no valid licence).
+        var logo = false
 
         var hasMask: Bool { maskAspect != nil && maskOpacity >= 0.005 }
-        var isNeutral: Bool { !hasMask && lut == nil }
+        var isNeutral: Bool { !hasMask && lut == nil && !logo }
 
         static func == (l: Settings, r: Settings) -> Bool {
-            l.maskAspect == r.maskAspect && l.maskOpacity == r.maskOpacity && l.lut === r.lut
+            l.maskAspect == r.maskAspect && l.maskOpacity == r.maskOpacity && l.lut === r.lut && l.logo == r.logo
         }
     }
 
     private var session: VTPixelTransferSession?
     private var pools: [String: CVPixelBufferPool] = [:]
+    /// The logo picture for the current frame size (made once per size).
+    private var logo: (width: Int, height: Int, image: CIImage)?
 
     init() {
         VTPixelTransferSessionCreate(allocator: kCFAllocatorDefault, pixelTransferSessionOut: &session)
@@ -50,8 +54,10 @@ final class PictureAdjuster {
         let width = CVPixelBufferGetWidth(source), height = CVPixelBufferGetHeight(source)
         guard let output = buffer(width: width, height: height, format: format) else { return source }
 
-        if let lut = settings.lut {
-            guard applyLUT(lut, from: source, to: output, format: format, session: session) else { return source }
+        if settings.lut != nil || settings.logo {
+            let logo = settings.logo ? logoImage(width: width, height: height) : nil
+            guard applyPicture(lut: settings.lut, logo: logo, from: source, to: output, format: format, session: session)
+            else { return source }
         } else {
             guard VTPixelTransferSessionTransferImage(session, from: source, to: output) == noErr else { return source }
         }
@@ -104,11 +110,20 @@ final class PictureAdjuster {
         return CVPixelBufferPoolCreatePixelBuffer(nil, pool, &out) == kCVReturnSuccess ? out : nil
     }
 
-    // MARK: - LUT
+    // MARK: - LUT and logo
 
-    /// source (YUV or BGRA) → RGB → through the LUT → `output` in the source's format. False if a step fails.
-    private func applyLUT(_ lut: CubeLUT, from source: CVPixelBuffer, to output: CVPixelBuffer, format: OSType,
-                          session: VTPixelTransferSession) -> Bool {
+    private func logoImage(width: Int, height: Int) -> CIImage? {
+        if let logo, logo.width == width, logo.height == height { return logo.image }
+        guard let picture = Watermark.logo(width: width, height: height) else { return nil }
+        let image = CIImage(cgImage: picture, options: [.colorSpace: NSNull()])
+        logo = (width, height, image)
+        return image
+    }
+
+    /// source (YUV or BGRA) → RGB → through the LUT → logo on top → `output` in the source's format.
+    /// False if a step fails.
+    private func applyPicture(lut: CubeLUT?, logo: CIImage?, from source: CVPixelBuffer, to output: CVPixelBuffer,
+                              format: OSType, session: VTPixelTransferSession) -> Bool {
         let width = CVPixelBufferGetWidth(source), height = CVPixelBufferGetHeight(source)
         let rgbFormat = format == kCVPixelFormatType_422YpCbCr10 ? kCVPixelFormatType_64RGBAHalf : kCVPixelFormatType_32BGRA
         let input: CVPixelBuffer
@@ -122,7 +137,9 @@ final class PictureAdjuster {
         }
         guard let graded = buffer(width: width, height: height, format: rgbFormat) else { return false }
         let image = CIImage(cvPixelBuffer: input, options: [.colorSpace: NSNull()])
-        LUTRender.context.render(lut.apply(to: image), to: graded, bounds: image.extent, colorSpace: nil)
+        var result = lut.map { $0.apply(to: image) } ?? image
+        if let logo { result = logo.composited(over: result).cropped(to: image.extent) }
+        LUTRender.context.render(result, to: graded, bounds: image.extent, colorSpace: nil)
         // Same colour tags as the source, so the way back to YUV uses the same matrix.
         CVBufferPropagateAttachments(source, graded)
         CVBufferPropagateAttachments(source, output)

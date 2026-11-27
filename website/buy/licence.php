@@ -12,8 +12,11 @@ try {
     http_response_code(503);
     exit('The licence cannot be loaded right now – it was also sent by e-mail.');
 }
-$licence = ($session['status'] ?? '') === 'complete' && is_string($session['subscription'] ?? null)
-    ? latest_licence($session['subscription']) : null;
+$licence = null;
+if (($session['status'] ?? '') === 'complete') {
+    $licence = ($session['mode'] ?? '') === 'payment' ? session_licence($sessionID)
+        : (is_string($session['subscription'] ?? null) ? latest_licence($session['subscription']) : null);
+}
 if ($licence === null) { http_response_code(404); exit('The licence is not ready yet.'); }
 
 $file = $licence['file'];

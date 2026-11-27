@@ -1,12 +1,10 @@
 {
   "version": "1.0",
-  "build": 12,
-  "url": "https://dualrecorder.benjoni.com/download/DualCamRecorder-1.0-12.zip",
+  "build": 13,
+  "url": "https://dualrecorder.benjoni.com/download/DualCamRecorder-1.0-13.zip",
   "notes": [
-    "Record tab: R starts / stops the take, S the rehearsal, I / O set IN / OUT – no ⌘ needed",
-    "⌘1 … ⌘4 switch Record / Playback / Edit / Overlay",
-    "PDF report: IN / OUT and each camera's first – last frame in the camera's own timecode",
-    "Fixed: O on Playback sets OUT instead of opening Overlay"
+    "Free to use without a licence: recording works with the DualCamRecorder logo in the picture",
+    "Lifetime licence (200 € once): Buy a License… in the License window, no end date shown"
   ],
-  "date": "2026-11-21"
+  "date": "2026-11-27"
 }

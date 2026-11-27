@@ -120,6 +120,14 @@ function licence_file_name(string $name): string {
     return 'DualCamRecorder License – ' . ($safe === '' ? 'Customer' : $safe) . '.dcrlicense';
 }
 
+/** Licence of a paid one-time Checkout session (written by the webhook), or null. */
+function session_licence(string $session): ?array {
+    $file = data_dir('sessions') . '/' . preg_replace('/[^A-Za-z0-9_]/', '', $session) . '.json';
+    if (!is_file($file)) { return null; }
+    $data = json_decode((string)file_get_contents($file), true);
+    return is_array($data) ? $data : null;
+}
+
 /** Latest licence of a subscription (written by the webhook), or null. */
 function latest_licence(string $subscription): ?array {
     $file = data_dir('subscriptions') . '/' . preg_replace('/[^A-Za-z0-9_]/', '', $subscription) . '.json';
@@ -130,27 +138,32 @@ function latest_licence(string $subscription): ?array {
 
 // MARK: - E-mail
 
-/** Sends the licence of a subscription as an attachment (and a copy to the shop owner). */
+/** Sends a bought licence as an attachment (and a copy to the shop owner). $plan: lifetime, or monthly / yearly. */
 function mail_licence(string $to, string $name, string $licence, int $expires, string $plan): bool {
     $until = gmdate('j F Y', $expires);
     $site = SITE_URL;
     $download = download_url();
-    $manage = defined('CUSTOMER_PORTAL_URL') && CUSTOMER_PORTAL_URL !== '' ? "\nManage or cancel your subscription: " . CUSTOMER_PORTAL_URL . "\n" : '';
+    if ($plan === 'lifetime') {
+        $what = "thank you for buying DualCamRecorder.\n\nYour lifetime licence is attached. It is made for one Mac and never needs renewing.";
+        $after = "Keep this e-mail: the same file works again after reinstalling the app on this Mac.";
+    } else {
+        $what = "thank you for your DualCamRecorder subscription ($plan).\n\nYour licence is attached. It is made for one Mac and is valid until $until.";
+        $after = "Every time the subscription renews you get a new licence file by e-mail – import it the same way.";
+    }
     $text = <<<TXT
 Hello $name,
 
-thank you for your DualCamRecorder subscription ($plan).
-
-Your licence is attached. It is made for one Mac and is valid until $until.
+$what
 1. Install DualCamRecorder: $download
 2. Open DualCamRecorder → License… and drop the attached file on the window, or press Import License….
 
-Every time the subscription renews you get a new licence file by e-mail – import it the same way.
-$manage
+$after
+
 Benjoni s.r.o.
 $site
 TXT;
-    return mail_with_licence($to, 'Your DualCamRecorder licence', $text, licence_file_name($name), $licence);
+    return mail_with_licence($to, 'Your DualCamRecorder licence', $text, licence_file_name($name), $licence,
+                             defined('SUPPORT_EMAIL') ? SUPPORT_EMAIL : '');
 }
 
 /** Sends a trial licence (14 days, one Mac). */

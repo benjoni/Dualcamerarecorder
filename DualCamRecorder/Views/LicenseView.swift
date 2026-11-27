@@ -42,12 +42,16 @@ struct LicenseView: View {
                         Label(copied ? "Copied" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc")
                     }
                 }
-                Text("Send this ID to Benjoni to get a license for this Mac. The license works only on this Mac.")
+                Text("Buy a license on the website with this ID – it works only on this Mac and never expires.")
                     .font(.callout).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
             HStack {
+                if !license.isValid {
+                    Button { NSWorkspace.shared.open(License.buyURL) } label: { Label("Buy a License…", systemImage: "cart") }
+                        .controlSize(.large).keyboardShortcut(.defaultAction)
+                }
                 Button { chooseFile() } label: { Label("Import License…", systemImage: "key") }
                     .controlSize(.large)
                 Text("or drop the .dcrlicense file here").foregroundStyle(.secondary)
@@ -59,7 +63,7 @@ struct LicenseView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
 
-            Text("Without a valid license you can still open projects, play, edit and export – only recording is off.")
+            Text("Without a license everything works, but the DualCamRecorder logo is in the picture – on the screen, the monitor, the phones and in the recording.")
                 .font(.caption).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -129,15 +133,17 @@ struct LicenseView: View {
         date.dateStyle = .long
         date.timeStyle = .short
         switch license.state {
+        case .valid where license.isLifetime:
+            return "Lifetime license – no end date."
         case .valid(_, let expires):
             let days = license.daysLeft ?? 0
             let left = days == 0 ? "last day" : "\(days) day\(days == 1 ? "" : "s") left"
             return "Valid until \(date.string(from: expires)) – \(left)"
-        case .missing: return "Recording is off until a license is imported."
-        case .invalid(let why): return why
-        case .otherMac: return "The installed license belongs to a different Mac."
-        case .expired(let when): return "Expired \(date.string(from: when)). Recording is off."
-        case .clockSetBack: return "Correct the Mac's date and time – recording is off until then."
+        case .missing: return "Recording works with the DualCamRecorder logo in the picture."
+        case .invalid(let why): return why + " The logo is in the picture."
+        case .otherMac: return "The installed license belongs to a different Mac. The logo is in the picture."
+        case .expired(let when): return "Expired \(date.string(from: when)). The logo is in the picture."
+        case .clockSetBack: return "Correct the Mac's date and time – until then the logo is in the picture."
         }
     }
 }
@@ -164,8 +170,8 @@ struct LicenseBadge: View {
         case .valid(let name, _):
             let days = license.daysLeft ?? 0
             return days <= License.warningDays ? "License: \(days == 0 ? "last day" : "\(days) days left")" : "Licensed to \(name)"
-        case .expired: return "License expired – recording off"
-        default: return "No license – recording off"
+        case .expired: return "License expired – logo in the picture"
+        default: return "No license – logo in the picture"
         }
     }
 

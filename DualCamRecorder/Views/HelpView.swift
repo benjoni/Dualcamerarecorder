@@ -88,7 +88,7 @@ struct HelpView: View {
 
                 section("Projects and license") {
                     term("Edit…  Open", "Project list: Edit… changes name, director, DoP and notes and has Show in Finder and Remove from list… (asks first; the folder and its clips stay on the disk – open it again with Open folder as project…). Open or double-click opens the project")
-                    term("License…", "DualCamRecorder menu: the Mac ID to send to Benjoni and Import License… for the .dcrlicense file you get back (or drop the file on the window). A license is for one Mac and has an end date; 7 days before the end the app starts reminding you. Without a valid license only recording is off – projects, Playback, Edit and export work")
+                    term("License…", "DualCamRecorder menu: the ID of this Mac, Buy a License… (the website) and Import License… for the .dcrlicense file that comes by e-mail (or drop the file on the window). A license is for one Mac and never expires. Without a license everything works, but the DualCamRecorder logo is in the picture – screen, monitor, phones and the recording")
                     term("Check for Updates…", "DualCamRecorder menu: is there a newer version on the website? The app also looks once a day (App settings → Updates) and shows what is new with Download – never while recording. Replace the app with the downloaded one; the license and the projects stay")
                     term("New license", "A license for the next period replaces the installed one; a license that ends earlier than the installed one (e.g. last month's file) is refused and the installed one stays")
                 }

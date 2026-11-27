@@ -4,6 +4,7 @@
 //
 //  Text burned into the live view pictures sent to crew phones: repeated diagonally over the whole picture,
 //  half transparent, so a screenshot or a recording of the phone always carries it (and cropping cannot remove it).
+//  And the DualCamRecorder logo burned into every picture while there is no licence (see `logo`).
 //
 
 import Foundation
@@ -11,6 +12,7 @@ import CoreGraphics
 import CoreText
 import ImageIO
 import UniformTypeIdentifiers
+import SwiftUI
 
 enum Watermark {
     static let defaultText = "CONFIDENTIAL"
@@ -66,5 +68,52 @@ enum Watermark {
         CGImageDestinationAddImage(destination, marked,
                                    [kCGImageDestinationLossyCompressionQuality: quality] as CFDictionary)
         return CGImageDestinationFinalize(destination) ? data as Data : nil
+    }
+
+    // MARK: - Logo without a licence
+
+    /// Without a valid licence the app records with this logo in the middle of every picture (PictureAdjuster):
+    /// the BENJONI double B (as on a camera without signal), "DualCamRecorder" and the website, half transparent. A frame-sized picture with alpha
+    /// (premultiplied BGRA), nil if it cannot be drawn.
+    static func logo(width: Int, height: Int) -> CGImage? {
+        guard width > 0, height > 0, let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let ctx = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                                  space: space, bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue
+                                    | CGBitmapInfo.byteOrder32Little.rawValue) else { return nil }
+        let w = CGFloat(width), h = CGFloat(height)
+        let unit = min(w / 16 * 9, h)   // the same look on 16:9 and on narrower / portrait frames
+        ctx.setAlpha(0.55)
+        ctx.beginTransparencyLayer(auxiliaryInfo: nil)
+        ctx.setShadow(offset: CGSize(width: 0, height: -unit / 200), blur: unit / 60, color: CGColor(gray: 0, alpha: 0.6))
+
+        // BENJONI logo above the middle (the shape is drawn top-down, the context counts from the bottom)
+        let logoHeight = unit * 0.30
+        let logoRect = CGRect(x: 0, y: 0, width: w, height: logoHeight)
+        ctx.saveGState()
+        ctx.translateBy(x: 0, y: h / 2 + unit * 0.04 + logoHeight)
+        ctx.scaleBy(x: 1, y: -1)
+        ctx.addPath(BenjoniLogo().path(in: logoRect).cgPath)
+        ctx.setFillColor(CGColor(gray: 1, alpha: 1))
+        ctx.fillPath()
+        ctx.restoreGState()
+
+        // Name and website below it
+        func draw(_ text: String, font name: String, size: CGFloat, color: CGColor, baseline: CGFloat) {
+            let font = CTFontCreateWithName(name as CFString, size, nil)
+            let line = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: [
+                NSAttributedString.Key(kCTFontAttributeName as String): font,
+                NSAttributedString.Key(kCTForegroundColorAttributeName as String): color,
+            ]))
+            let bounds = CTLineGetBoundsWithOptions(line, [])
+            ctx.textPosition = CGPoint(x: (w - bounds.width) / 2 - bounds.minX, y: baseline)
+            CTLineDraw(line, ctx)
+        }
+        let nameSize = unit * 0.085
+        draw("DualCamRecorder", font: "HelveticaNeue-Bold", size: nameSize, color: CGColor(gray: 1, alpha: 1),
+             baseline: h / 2 - nameSize * 1.05)
+        draw("Unlicensed · dualrecorder.benjoni.com", font: "HelveticaNeue-Medium", size: nameSize * 0.42,
+             color: CGColor(gray: 1, alpha: 1), baseline: h / 2 - nameSize * 1.85)
+        ctx.endTransparencyLayer()
+        return ctx.makeImage()
     }
 }

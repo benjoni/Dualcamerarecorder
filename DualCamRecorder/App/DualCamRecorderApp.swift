@@ -32,7 +32,7 @@ final class AppModel: ObservableObject {
     private var cancellables = Set<AnyCancellable>()
     /// LUT chosen last for each camera (loaded in the background; an older load is dropped).
     private var lutRequest: [CameraRole: String] = [:]
-    /// Mask and LUT of each input, sent together to its channel.
+    /// Mask, LUT and logo of each input, sent together to its channel.
     private var adjustments: [CameraRole: PictureAdjuster.Settings] = [.a: .init(), .b: .init()]
 
     /// Changes the mask / LUT of one input and hands both to its channel (main thread).
@@ -144,6 +144,15 @@ final class AppModel: ObservableObject {
                 }
                 .store(in: &cancellables)
         }
+
+        // No valid licence: the DualCamRecorder logo in every picture (gone as soon as a licence is imported).
+        // (@Published sends the new value before the property has it – the state from the sink is used.)
+        License.shared.$state
+            .sink { [weak self] state in
+                let logo = License.shared.showsLogo(for: state)
+                for role in CameraRole.allCases { self?.setAdjustments(for: role) { $0.logo = logo } }
+            }
+            .store(in: &cancellables)
 
         // LUT button above each live picture, per project.
         // (@Published sends the new value before the property has it – the choice is kept in `lutRequest`.)

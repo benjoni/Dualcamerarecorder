@@ -1,12 +1,16 @@
 <?php
-// Stripe webhook (event invoice.paid): every paid invoice of a subscription – the first one and each renewal –
-// gets a licence for the Mac in the subscription's metadata, valid until the end of the paid period plus a few
-// days (time for a renewal that is retried). The licence is e-mailed and kept for the success page.
+// Stripe webhook.
+// - checkout.session.completed / checkout.session.async_payment_succeeded: a paid one-time Checkout (the lifetime
+//   licence) gets a licence for the Mac in the session's metadata, valid LIFETIME_DAYS. E-mailed and kept for the
+//   success page.
+// - invoice.paid: subscriptions bought before the lifetime licence – every paid invoice (each renewal) gets a
+//   licence until the end of the paid period plus a few days (time for a renewal that is retried).
 
 declare(strict_types=1);
 require __DIR__ . '/lib.php';
 
 const GRACE_DAYS = 3;
+const LIFETIME_DAYS = 36500;   // "lifetime": 100 years
 
 $payload = (string)file_get_contents('php://input');
 if (!webhook_signature_ok($payload, $_SERVER['HTTP_STRIPE_SIGNATURE'] ?? '', STRIPE_WEBHOOK_SECRET)) {
@@ -14,7 +18,12 @@ if (!webhook_signature_ok($payload, $_SERVER['HTTP_STRIPE_SIGNATURE'] ?? '', STR
     exit('bad signature');
 }
 $event = json_decode($payload, true);
-if (!is_array($event) || ($event['type'] ?? '') !== 'invoice.paid') {
+$type = is_array($event) ? (string)($event['type'] ?? '') : '';
+if ($type === 'checkout.session.completed' || $type === 'checkout.session.async_payment_succeeded') {
+    lifetime_licence($event['data']['object'] ?? []);
+    exit;
+}
+if ($type !== 'invoice.paid') {
     exit('ignored');
 }
 $invoice = $event['data']['object'];
@@ -65,4 +74,34 @@ try {
     log_line('webhook failed: ' . $e->getMessage());
     http_response_code(500);   // Stripe tries again later
     echo 'error';
+}
+
+/** One-time payment (mode "payment"): one licence per paid Checkout session. */
+function lifetime_licence(array $session): void {
+    $sessionID = preg_replace('/[^A-Za-z0-9_]/', '', (string)($session['id'] ?? ''));
+    if ($sessionID === '' || ($session['mode'] ?? '') !== 'payment') { echo 'ignored'; return; }
+    // A card payment is "paid" at once; a bank payment comes later with async_payment_succeeded.
+    if (($session['payment_status'] ?? '') !== 'paid') { echo 'not paid yet'; return; }
+    $done = data_dir('sessions') . "/$sessionID.json";
+    if (is_file($done)) { echo 'already done'; return; }
+    try {
+        $meta = $session['metadata'] ?? [];
+        $mac = normalized_mac((string)($meta['mac'] ?? ''));
+        $name = trim((string)($meta['name'] ?? ''));
+        if ($mac === null || $name === '') { throw new RuntimeException("session $sessionID has no Mac ID / name"); }
+        $expires = time() + LIFETIME_DAYS * 86400;
+        $licence = make_licence($name, $mac, $expires);
+        file_put_contents(data_dir('licences') . "/$sessionID.dcrlicense", $licence);
+        file_put_contents($done, json_encode(['licence' => $licence, 'file' => licence_file_name($name), 'name' => $name,
+            'mac' => $mac, 'expires' => $expires, 'session' => $sessionID, 'plan' => 'lifetime'], JSON_UNESCAPED_UNICODE));
+        $email = (string)($session['customer_details']['email'] ?? $session['customer_email'] ?? '');
+        $sent = $email !== '' && mail_licence($email, $name, $licence, $expires, 'lifetime');
+        count_event('purchase');
+        log_line("licence $sessionID lifetime " . formatted_mac($mac) . " \"$name\"" . ($sent ? " mailed to $email" : ' NOT MAILED'));
+        echo 'ok';
+    } catch (Throwable $e) {
+        log_line('webhook failed: ' . $e->getMessage());
+        http_response_code(500);   // Stripe tries again later
+        echo 'error';
+    }
 }
