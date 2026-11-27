@@ -205,12 +205,78 @@ function mail_with_licence(string $to, string $subject, string $text, string $fi
         . ($replyTo !== '' ? "Reply-To: $replyTo\r\n" : '')
         . (defined('MAIL_COPY_TO') && MAIL_COPY_TO !== '' ? "Bcc: " . MAIL_COPY_TO . "\r\n" : '')
         . "MIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=\"$boundary\"\r\n";
-    $subject = '=?UTF-8?B?' . base64_encode($subject) . '?=';
+    // Encoded only when needed: a plain ASCII subject in base64 counts against the e-mail in spam filters.
+    if (preg_match('/[^\x20-\x7E]/', $subject)) { $subject = '=?UTF-8?B?' . base64_encode($subject) . '?='; }
     if (defined('MAIL_TEST_FILE')) {   // local tests: write the e-mail into a file instead of sending it
         file_put_contents(MAIL_TEST_FILE, "To: $to\r\nSubject: $subject\r\n$headers\r\n$body");
         return true;
     }
-    return mail($to, $subject, $body, $headers);
+    if (defined('SMTP_HOST') && SMTP_HOST !== '') {
+        $recipients = [$to];
+        if (defined('MAIL_COPY_TO') && MAIL_COPY_TO !== '') { $recipients[] = MAIL_COPY_TO; }
+        // Bcc is never written into the message here – the copy goes as a second recipient.
+        $headers = preg_replace('/^Bcc: .*\r\n/m', '', $headers);
+        $headers = "To: $to\r\nSubject: $subject\r\nDate: " . date('r') . "\r\nMessage-ID: <" . bin2hex(random_bytes(12))
+            . '@' . preg_replace('/^.*@/', '', mail_address(MAIL_FROM)) . ">\r\n" . $headers;
+        try {
+            smtp_send(mail_address(MAIL_FROM), $recipients, $headers . "\r\n" . $body);
+            return true;
+        } catch (Throwable $e) {
+            log_line('e-mail failed: ' . $e->getMessage());
+            return false;
+        }
+    }
+    // Envelope sender = the From address (-f): without it the hosting sends as its own system user.
+    $envelope = mail_address(MAIL_FROM);
+    $params = filter_var($envelope, FILTER_VALIDATE_EMAIL) ? '-f' . $envelope : '';
+    return mail($to, $subject, $body, $headers, $params);
+}
+
+/** "Name <a@b.c>" → "a@b.c". */
+function mail_address(string $from): string {
+    return preg_match('/<([^>]+)>/', $from, $m) ? $m[1] : trim($from);
+}
+
+/** Sends one message through the mailbox's SMTP server (SMTP_HOST / SMTP_PORT / SMTP_USER / SMTP_PASSWORD in
+ *  config.php): port 465 = TLS from the start, otherwise STARTTLS. Throws with the server's answer on a problem. */
+function smtp_send(string $from, array $recipients, string $message): void {
+    $port = defined('SMTP_PORT') ? (int)SMTP_PORT : 465;
+    $host = ($port === 465 ? 'ssl://' : 'tcp://') . SMTP_HOST . ":$port";
+    $socket = @stream_socket_client($host, $errno, $error, 20);
+    if ($socket === false) { throw new RuntimeException("SMTP connect: $error"); }
+    stream_set_timeout($socket, 20);
+    $expect = function (int $code) use ($socket): void {
+        $answer = '';
+        while (($line = fgets($socket, 1024)) !== false) {
+            $answer .= $line;
+            if (strlen($line) < 4 || $line[3] === ' ') { break; }
+        }
+        if ((int)substr($answer, 0, 3) !== $code) { throw new RuntimeException('SMTP: ' . trim($answer)); }
+    };
+    $say = function (string $command, int $code) use ($socket, $expect): void {
+        fwrite($socket, $command . "\r\n");
+        $expect($code);
+    };
+    $expect(220);
+    $name = parse_url(SITE_URL, PHP_URL_HOST) ?: 'localhost';
+    $say("EHLO $name", 250);
+    if ($port !== 465) {
+        $say('STARTTLS', 220);
+        if (!stream_socket_enable_crypto($socket, true, STREAM_CRYPTO_METHOD_TLS_CLIENT)) {
+            throw new RuntimeException('SMTP: STARTTLS failed');
+        }
+        $say("EHLO $name", 250);
+    }
+    $say('AUTH LOGIN', 334);
+    $say(base64_encode(SMTP_USER), 334);
+    $say(base64_encode(SMTP_PASSWORD), 235);
+    $say("MAIL FROM:<$from>", 250);
+    foreach ($recipients as $to) { $say('RCPT TO:<' . mail_address($to) . '>', 250); }
+    $say('DATA', 354);
+    // Lines starting with a dot get a second one (SMTP transparency).
+    $say(preg_replace('/^\./m', '..', $message) . "\r\n.", 250);
+    fwrite($socket, "QUIT\r\n");
+    fclose($socket);
 }
 
 /** The newest app zip (from version.json, written by tools/release.sh). */

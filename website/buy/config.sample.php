@@ -20,9 +20,16 @@ const AUTOMATIC_TAX = true;
 const LICENSE_PRIVATE_KEY = '...';
 
 // E-mail with the licence.
-const MAIL_FROM = 'DualCamRecorder <licence@benjoni.com>';
+const MAIL_FROM = 'DualCamRecorder <office@benjoni.com>';   // must be an existing mailbox (the SMTP login)
 const MAIL_COPY_TO = '';          // your address for a copy of every licence e-mail (optional)
-const SUPPORT_EMAIL = 'info@benjoni.com';
+const SUPPORT_EMAIL = 'support@benjoni.com';
+
+// Sending through the mailbox (recommended – PHP mail() of the hosting may not be delivered). Websupport:
+// smtp.m1.websupport.sk, port 465; user = the full address of MAIL_FROM, its password typed here on the server.
+const SMTP_HOST = '';
+const SMTP_PORT = 465;
+const SMTP_USER = '';
+const SMTP_PASSWORD = '';
 
 // Issued licences and the shop log (names, Mac IDs, e-mails). Best outside the website folder, e.g.
 // dirname(__DIR__, 2) . '/dualrecorder-shop-data'; otherwise a folder name nobody can guess.
