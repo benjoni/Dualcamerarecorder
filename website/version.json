@@ -1,10 +1,11 @@
 {
   "version": "1.0",
-  "build": 13,
-  "url": "https://dualrecorder.benjoni.com/download/DualCamRecorder-1.0-13.zip",
+  "build": 14,
+  "url": "https://dualrecorder.benjoni.com/download/DualCamRecorder-1.0-14.zip",
   "notes": [
-    "Free to use without a licence: recording works with the DualCamRecorder logo in the picture",
-    "Lifetime licence (200 € once): Buy a License… in the License window, no end date shown"
+    "Larger camera pictures on Record – up to the window edges, frame counts only when frames are lost",
+    "Red \"Frame rates differ\" warning when the two cameras run at different frame rates",
+    "First-launch tour with bubbles over the buttons – again any time in Help → Show Tour"
   ],
   "date": "2026-11-27"
 }
