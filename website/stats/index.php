@@ -103,15 +103,16 @@ form.period { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
     $sum = fn(string $key) => array_sum(array_map(fn($d) => $key === 'visitors' ? count($d['visitors']) : $d[$key], $days));
     $event = fn(array $d, string $e) => (int)($d['events'][$e] ?? 0);
     $eventSum = fn(string $e) => array_sum(array_map(fn($d) => $event($d, $e), $days));
-    $refs = []; $pages = []; $countryViews = []; $countryVisitors = [];
+    $refs = []; $pages = []; $countryViews = []; $countryVisitors = []; $countryDownloads = [];
     foreach ($days as $d) {
         foreach ($d['countries'] as $c => $n) { $countryViews[$c] = ($countryViews[$c] ?? 0) + $n; }
         foreach ($d['visitors'] as $c) { if (is_string($c)) { $countryVisitors[$c] = ($countryVisitors[$c] ?? 0) + 1; } }
+        foreach ($d['downloadCountries'] as $c => $n) { $countryDownloads[$c] = ($countryDownloads[$c] ?? 0) + $n; }
         foreach ($d['refs'] as $r => $n) { $refs[$r] = ($refs[$r] ?? 0) + $n; }
         foreach ($d['pages'] as $p => $n) { $pages[$p] = ($pages[$p] ?? 0) + $n; }
     }
     arsort($refs); arsort($pages); arsort($countryVisitors);
-    foreach (array_keys($countryViews) as $c) { $countryVisitors[$c] ??= 0; }
+    foreach (array_keys($countryViews + $countryDownloads) as $c) { $countryVisitors[$c] ??= 0; }
     $maxCountry = max(1, ...array_values($countryVisitors ?: [0]));
     $maxViews = max(1, ...array_values(array_map(fn($d) => $d['views'], $days)));
 ?>
@@ -154,11 +155,11 @@ form.period { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
   </div>
   <div class="box">
     <h2>Countries</h2>
-    <table><tr><th>Country</th><th>Visitors</th><th>Views</th></tr>
+    <table><tr><th>Country</th><th>Visitors</th><th>Views</th><th>Downloads</th></tr>
     <?php foreach (array_slice($countryVisitors, 0, 30, true) as $c => $n): ?>
-    <tr><td><?= country_label((string)$c) ?></td><td><?= $n ?><span class="bar" style="width:<?= (int)round(80 * $n / $maxCountry) ?>px"></span></td><td><?= $countryViews[$c] ?? 0 ?></td></tr>
+    <tr><td><?= country_label((string)$c) ?></td><td><?= $n ?><span class="bar" style="width:<?= (int)round(80 * $n / $maxCountry) ?>px"></span></td><td><?= $countryViews[$c] ?? 0 ?></td><td><?= ($countryDownloads[$c] ?? 0) ?: '·' ?></td></tr>
     <?php endforeach; ?>
-    <?php if (!$countryVisitors): ?><tr><td class="muted">No visits with a country yet (counted since 23 Nov 2026)</td><td></td><td></td></tr><?php endif; ?>
+    <?php if (!$countryVisitors): ?><tr><td class="muted">No visits with a country yet (counted since 23 Nov 2026)</td><td></td><td></td><td></td></tr><?php endif; ?>
     </table>
   </div>
   <div class="two">

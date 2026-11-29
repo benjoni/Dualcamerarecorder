@@ -77,7 +77,7 @@ function stats_update(callable $change): void {
     if ($fh === false) { return; }
     flock($fh, LOCK_EX);
     $data = json_decode((string)stream_get_contents($fh), true);
-    if (!is_array($data)) { $data = ['views' => 0, 'visitors' => [], 'refs' => [], 'pages' => [], 'countries' => [], 'events' => []]; }
+    if (!is_array($data)) { $data = ['views' => 0, 'visitors' => [], 'refs' => [], 'pages' => [], 'countries' => [], 'events' => [], 'downloadCountries' => []]; }
     $data = $change($data, $day);
     ftruncate($fh, 0);
     rewind($fh);
@@ -113,8 +113,14 @@ function stats_view(string $page, string $referrer): void {
 function stats_event(string $name): void {
     if (!isset(STATS_EVENTS[$name])) { return; }
     if ($name !== 'purchase' && stats_is_bot((string)($_SERVER['HTTP_USER_AGENT'] ?? 'server'))) { return; }
-    stats_update(function (array $d) use ($name) {
+    $country = null;
+    if ($name === 'download') {   // downloads also by country (only the 2-letter code is kept)
+        $ip = (string)($_SERVER['HTTP_X_FORWARDED_FOR'] ?? $_SERVER['REMOTE_ADDR'] ?? '');
+        $country = stats_country(trim(explode(',', $ip)[0]));
+    }
+    stats_update(function (array $d) use ($name, $country) {
         $d['events'][$name] = ($d['events'][$name] ?? 0) + 1;
+        if ($country !== null) { $d['downloadCountries'][$country] = ($d['downloadCountries'][$country] ?? 0) + 1; }
         return $d;
     });
 }
@@ -131,7 +137,7 @@ function stats_range(string $from, string $to): array {
     for ($t = strtotime("$to 00:00:00 UTC"), $end = strtotime("$from 00:00:00 UTC"); $t >= $end; $t -= 86400) {
         $day = gmdate('Y-m-d', $t);
         $data = json_decode((string)@file_get_contents(stats_dir() . "/$day.json"), true);
-        $out[$day] = (is_array($data) ? $data : []) + ['views' => 0, 'visitors' => [], 'refs' => [], 'pages' => [], 'countries' => [], 'events' => []];
+        $out[$day] = (is_array($data) ? $data : []) + ['views' => 0, 'visitors' => [], 'refs' => [], 'pages' => [], 'countries' => [], 'events' => [], 'downloadCountries' => []];
     }
     return $out;
 }
