@@ -42,14 +42,14 @@ struct LicenseView: View {
                         Label(copied ? "Copied" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc")
                     }
                 }
-                Text("Buy a license on the website with this ID – it works only on this Mac and never expires.")
+                Text("Buy a License… opens the shop with this ID filled in – the license works only on this Mac and never expires.")
                     .font(.callout).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
             HStack {
                 if !license.isValid {
-                    Button { NSWorkspace.shared.open(License.buyURL) } label: { Label("Buy a License…", systemImage: "cart") }
+                    Button { NSWorkspace.shared.open(license.buyURL) } label: { Label("Buy a License…", systemImage: "cart") }
                         .controlSize(.large).keyboardShortcut(.defaultAction)
                 }
                 Button { chooseFile() } label: { Label("Import License…", systemImage: "key") }

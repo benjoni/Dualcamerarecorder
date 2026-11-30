@@ -71,8 +71,12 @@ final class License: ObservableObject {
 
     /// Bought once (the shop makes it for 100 years): shown as "Lifetime", no end date.
     var isLifetime: Bool { (daysLeft ?? 0) > 365 * 50 }
-    /// The shop on the website.
-    static let buyURL = URL(string: "https://dualrecorder.benjoni.com/#buy")!
+    /// The shop on the website, with the ID of this Mac filled in (the buyer only adds the name for the licence).
+    var buyURL: URL {
+        var parts = URLComponents(string: "https://dualrecorder.benjoni.com/buy/")!
+        parts.queryItems = [URLQueryItem(name: "mac", value: machineID)]
+        return parts.url!
+    }
 
     /// Days left, counting the day that has begun (a 30-day licence shows 30, its last day 1); nil without a
     /// valid licence.

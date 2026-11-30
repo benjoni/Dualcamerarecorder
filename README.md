@@ -39,6 +39,9 @@ Rozhranie aplikácie je **v angličtine** (Record / Playback / Slate …); tento
 - Licencia je podpísaná (Ed25519), appka má len verejný kľúč – súbor sa nedá upraviť ani preniesť na iný Mac.
   Pri vrátení dátumu v Macu dozadu o viac ako deň sa nahrávanie vypne, kým sa dátum neopraví.
 - 7 dní pred koncom sa okno License otvorí pri štarte a riadok na úvodnej stránke je oranžový.
+- **Kúpa len z appky:** Buy a License… otvorí `website/buy/?mac=<ID>` – ID Macu je vyplnené, kupujúci zadá len meno
+  alebo firmu (e-mail a fakturačné údaje pýta Stripe). Web sám Mac ID nepýta; bez `mac` stránka vysvetlí, ako kúpiť
+  z appky. Chyby z `checkout.php` idú späť ako kľúče `BUY_PROBLEMS` (`buy/lib.php`), nie ako text z odkazu.
 - **Predaj:** doživotná licencia 200 € + DPH jednorazovo (Stripe Checkout, `PRICE_LIFETIME` v `buy/config.php`).
   Webhook `checkout.session.completed` vyrobí licenciu na 100 rokov (appka ukáže „Lifetime license“) a pošle ju
   e-mailom. Staré predplatné (`invoice.paid`) kód ešte vie spracovať.

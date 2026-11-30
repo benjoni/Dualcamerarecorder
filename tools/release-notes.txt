@@ -1,4 +1,2 @@
 # What is new in the next release – one line each (lines starting with # are left out).
-Larger camera pictures on Record – up to the window edges, frame counts only when frames are lost
-Red "Frame rates differ" warning when the two cameras run at different frame rates
-First-launch tour with bubbles over the buttons – again any time in Help → Show Tour
+Buy a License… opens the shop with the ID of this Mac filled in – only the name or company is left to fill in

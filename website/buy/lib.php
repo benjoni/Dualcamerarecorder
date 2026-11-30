@@ -80,6 +80,15 @@ function webhook_signature_ok(string $payload, string $header, string $secret): 
     return false;
 }
 
+/** Problems checkout.php sends back to the buy page (only these texts are shown – never text from the link). */
+const BUY_PROBLEMS = [
+    'form' => 'Please use the form.',
+    'setup' => 'Buying is not possible right now. Please write to support@benjoni.com.',
+    'mac' => 'The ID of the Mac is missing – open DualCamRecorder → License… and press Buy a License….',
+    'name' => 'Fill in the name the licence is for (person or company).',
+    'stripe' => 'The payment page could not be opened. Please try again in a moment.',
+];
+
 // MARK: - Licence
 
 /** Mac ID as the app shows it, without dashes: 16 characters of 0-9 A-Z without I L O U; null when not valid. */

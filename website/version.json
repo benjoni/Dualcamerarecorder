@@ -1,11 +1,9 @@
 {
   "version": "1.0",
-  "build": 14,
-  "url": "https://dualrecorder.benjoni.com/download/DualCamRecorder-1.0-14.zip",
+  "build": 15,
+  "url": "https://dualrecorder.benjoni.com/download/DualCamRecorder-1.0-15.zip",
   "notes": [
-    "Larger camera pictures on Record – up to the window edges, frame counts only when frames are lost",
-    "Red \"Frame rates differ\" warning when the two cameras run at different frame rates",
-    "First-launch tour with bubbles over the buttons – again any time in Help → Show Tour"
+    "Buy a License… opens the shop with the ID of this Mac filled in – only the name or company is left to fill in"
   ],
-  "date": "2026-11-27"
+  "date": "2026-11-30"
 }

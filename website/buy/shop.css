@@ -1,4 +1,4 @@
-/* Success page of the shop – same look as the website. */
+/* Pages of the shop (buy, success) – same look as the website. */
 :root { --bg: #0c0c0d; --panel: #17171a; --line: #2a2a2e; --ink: #f2f0ea; --muted: #a3a09a; --tally: #e5342a; color-scheme: dark; }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.6 "Helvetica Neue", Arial, sans-serif; }
@@ -14,3 +14,15 @@ p { margin: 0; }
 .btn { justify-self: start; display: inline-flex; padding: 13px 22px; border-radius: 8px; font-weight: 700; text-decoration: none;
   border: 2px solid var(--tally); background: var(--tally); color: #fff; }
 .steps { margin: 0; padding-left: 22px; display: grid; gap: 8px; }
+/* Buy page */
+.buyform { display: grid; gap: 18px; padding: 24px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
+.buyform .plan { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-weight: 700; font-size: 20px; }
+.buyform .plan b { font-size: 30px; }
+.buyform .plan small { font-size: 15px; color: var(--muted); font-weight: 400; }
+.buyform label { display: grid; gap: 6px; font-weight: 700; }
+.buyform input[type=text] { font: inherit; font-weight: 400; padding: 12px 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+.buyform input[type=text]:focus { outline: 2px solid var(--tally); outline-offset: 1px; }
+.buyform label .muted { font-weight: 400; font-size: 14px; }
+.btn { cursor: pointer; font: inherit; font-weight: 700; }
+.small { font-size: 14px; }
+.error { padding: 12px 16px; border-radius: 8px; background: rgba(229, 52, 42, .15); border: 1px solid var(--tally); }
