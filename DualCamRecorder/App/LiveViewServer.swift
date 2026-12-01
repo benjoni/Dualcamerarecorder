@@ -359,7 +359,7 @@ final class LiveViewServer: ObservableObject {
 
         guard canWatch(key) else {
             return Self.http(403, "text/html; charset=utf-8",
-                             Data("<h2 style='font-family:sans-serif'>DualCamRecorder – scan the QR code in the app to connect.</h2>".utf8))
+                             Data("<h2 style='font-family:sans-serif'>Benjoni Video Assist – scan the QR code in the app to connect.</h2>".utf8))
         }
         let editCode = serverKeys.edit
         let crew = key != editCode
@@ -492,7 +492,7 @@ enum LiveViewPage {
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
-<title>DualCamRecorder</title>
+<title>Benjoni Video Assist</title>
 <style>
   html,body{margin:0;background:#000;color:#eee;font-family:-apple-system,system-ui,sans-serif}
   header{display:flex;align-items:center;gap:10px;padding:10px 12px;background:#161616;position:sticky;top:0}
@@ -594,7 +594,7 @@ enum LiveViewPage {
   }
 </style>
 </head><body>
-<header><span id="rec">● REC</span><span id="timer">00:00:00</span><span id="project">DualCamRecorder</span><button id="slateBtn" type="button">Slate</button><span class="app"><svg class="logo" viewBox="0 0 294 245" fill="none" stroke="currentColor" stroke-width="16"><g id="bb"><path d="M169 0V245M169 8H244A42 42 0 0 1 286 50V51A42 42 0 0 1 244 93H169M169 152H244A42 42 0 0 1 286 194V195A42 42 0 0 1 244 237H169"/></g><use href="#bb" transform="matrix(-1 0 0 1 293 0)"/></svg>DualCamRecorder</span></header>
+<header><span id="rec">● REC</span><span id="timer">00:00:00</span><span id="project">Benjoni Video Assist</span><button id="slateBtn" type="button">Slate</button><span class="app"><svg class="logo" viewBox="0 0 294 245" fill="none" stroke="currentColor" stroke-width="16"><g id="bb"><path d="M169 0V245M169 8H244A42 42 0 0 1 286 50V51A42 42 0 0 1 244 93H169M169 152H244A42 42 0 0 1 286 194V195A42 42 0 0 1 244 237H169"/></g><use href="#bb" transform="matrix(-1 0 0 1 293 0)"/></svg>Benjoni Video Assist</span></header>
 <div id="offline">Connection to the Mac lost – retrying…</div>
 <div id="slate"></div>
 <div id="board">
@@ -637,7 +637,7 @@ enum LiveViewPage {
   <div class="cam" id="boxB"><img id="camB" alt=""><span class="label" id="nameB">B</span></div>
 </main>
 <div id="homeTip">Without Safari's bars: Share → Add to Home Screen, then open the icon</div>
-<footer><span class="app"><svg class="logo" viewBox="0 0 294 245" fill="none" stroke="currentColor" stroke-width="16"><g id="bb2"><path d="M169 0V245M169 8H244A42 42 0 0 1 286 50V51A42 42 0 0 1 244 93H169M169 152H244A42 42 0 0 1 286 194V195A42 42 0 0 1 244 237H169"/></g><use href="#bb2" transform="matrix(-1 0 0 1 293 0)"/></svg>Made by BENJONI</span><span>DualCamRecorder</span></footer>
+<footer><span class="app"><svg class="logo" viewBox="0 0 294 245" fill="none" stroke="currentColor" stroke-width="16"><g id="bb2"><path d="M169 0V245M169 8H244A42 42 0 0 1 286 50V51A42 42 0 0 1 244 93H169M169 152H244A42 42 0 0 1 286 194V195A42 42 0 0 1 244 237H169"/></g><use href="#bb2" transform="matrix(-1 0 0 1 293 0)"/></svg>Made by BENJONI</span><span>Benjoni Video Assist</span></footer>
 <script>
 const k = new URLSearchParams(location.search).get('k');
 // MJPEG: the Mac pushes every new picture over one open connection.
@@ -659,7 +659,7 @@ async function status(){
     document.getElementById('rec').textContent = s.rehearsal ? '● REHEARSAL' : '● REC';
     document.getElementById('rec').style.background = s.rehearsal ? '#ff9500' : '#e0201b';
     document.getElementById('timer').textContent = s.elapsed || '00:00:00';
-    document.getElementById('project').textContent = s.project || 'DualCamRecorder';
+    document.getElementById('project').textContent = s.project || 'Benjoni Video Assist';
     document.getElementById('slate').textContent = s.slate || '';
     document.getElementById('files').textContent = s.files || '';
     fillBoard(s.board);

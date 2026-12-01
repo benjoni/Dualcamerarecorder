@@ -100,7 +100,7 @@ enum LiveViewPrint {
                                         : "Please do not record or share the pictures."))
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(sheet.edit ? Color(red: 0.75, green: 0.1, blue: 0.1) : Color(white: 0.3))
-                Text("DualCamRecorder").font(.system(size: 10)).foregroundStyle(Color(white: 0.55))
+                Text("Benjoni Video Assist").font(.system(size: 10)).foregroundStyle(Color(white: 0.55))
             }
             .padding(.top, 56)
             .padding(.bottom, 36)

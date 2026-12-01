@@ -99,7 +99,10 @@ struct RecordView: View {
             if let error = controller.errorMessage {
                 Text(error)
                     .foregroundStyle(.red)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity)
+                    .padding(.horizontal, 140)   // clear of "Made by BENJONI" and "Benjoni Video Assist" in the corners
                     .textSelection(.enabled)
             }
         }

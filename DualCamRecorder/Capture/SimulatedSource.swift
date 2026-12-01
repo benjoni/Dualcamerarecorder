@@ -162,10 +162,28 @@ final class SimulatedSource: VideoSource {
         pool = p
     }
 
+    /// Debug `-simDemo YES`: the demo pictures (camera A wide, B close) instead of the test pattern – for
+    /// screenshots of the app.
+    #if DEBUG
+    private static let demoPictures = UserDefaults.standard.bool(forKey: "simDemo")
+    #else
+    private static let demoPictures = false
+    #endif
+
     /// Pre-renders color bars once; per frame we only memcpy and draw the dynamic parts.
     private func renderBackground() {
         let bytesPerRow = width * 4
         background = [UInt8](repeating: 0, count: bytesPerRow * height)
+        if Self.demoPictures,
+           let image = NSImage(named: label == "A" ? "DemoWide" : "DemoClose")?.cgImage(forProposedRect: nil, context: nil, hints: nil) {
+            background.withUnsafeMutableBytes { raw in
+                CGContext(data: raw.baseAddress, width: width, height: height, bitsPerComponent: 8,
+                          bytesPerRow: bytesPerRow, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                          bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)?
+                    .draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+            }
+            return
+        }
         let colors: [NSColor] = [.white, .yellow, .cyan, .green, .magenta, .red, .blue, .black]
         background.withUnsafeMutableBytes { raw in
             guard let ctx = CGContext(data: raw.baseAddress, width: width, height: height, bitsPerComponent: 8,
@@ -201,6 +219,7 @@ final class SimulatedSource: VideoSource {
                                   bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)
         else { return nil }
 
+        if !Self.demoPictures {
         let f = Int64(fps)
         let frameInSecond = index % f
         let camera = cameraState(index: index)
@@ -219,6 +238,7 @@ final class SimulatedSource: VideoSource {
         draw(text: "CAM \(label)  SIMULATED", at: CGPoint(x: 60, y: 220), size: 72, in: ctx)
         draw(text: tc, at: CGPoint(x: 60, y: 90), size: 110, in: ctx)
         draw(text: "frame \(index)", at: CGPoint(x: 900, y: 100), size: 48, in: ctx)
+        }
 
         CVBufferSetAttachment(pb, kCVImageBufferColorPrimariesKey, kCVImageBufferColorPrimaries_ITU_R_709_2, .shouldPropagate)
         CVBufferSetAttachment(pb, kCVImageBufferTransferFunctionKey, kCVImageBufferTransferFunction_ITU_R_709_2, .shouldPropagate)

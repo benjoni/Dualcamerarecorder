@@ -24,7 +24,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     if (trim((string)($_POST['website'] ?? '')) !== '') { header('Location: trial.php?sent=1', true, 303); exit; }
 
     $mac = normalized_mac((string)($_POST['mac'] ?? ''));
-    if ($mac === null) { back('The Mac ID is not complete – copy it from DualCamRecorder → License… (e.g. ABCD-EFGH-JKMN-PQRS).'); }
+    if ($mac === null) { back('The Mac ID is not complete – copy it from Benjoni Video Assist → License… (e.g. ABCD-EFGH-JKMN-PQRS).'); }
     $name = trim(preg_replace('/\s+/', ' ', (string)($_POST['name'] ?? '')));
     if ($name === '' || mb_strlen($name) > 80) { back('Fill in your name or company.'); }
     $email = trim((string)($_POST['email'] ?? ''));
@@ -78,18 +78,18 @@ if (!isset($_GET['sent'])) { header('Location: ' . SITE_URL . '/#try', true, 303
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>DualCamRecorder – trial</title>
+<title>Benjoni Video Assist – trial</title>
 <link rel="stylesheet" href="shop.css">
 </head>
 <body>
 <main class="box">
-  <a class="brand" href="<?= h(SITE_URL) ?>/"><img src="../media/icon.png" alt="">DualCamRecorder</a>
+  <a class="brand" href="<?= h(SITE_URL) ?>/"><img src="../media/icon.png" alt="">Benjoni Video Assist</a>
   <span class="kicker">Free trial · <?= TRIAL_DAYS ?> days</span>
   <h1>Check your e-mail</h1>
   <p>Your trial licence is on its way. It is made for your Mac and records for <?= TRIAL_DAYS ?> days.</p>
   <ol class="steps">
-    <li>Install DualCamRecorder – <a href="<?= h(download_url()) ?>" onclick="navigator.sendBeacon('../stats/hit.php?e=download')">download the app</a> (macOS 13 or later).</li>
-    <li>Open <b>DualCamRecorder → License…</b> and drop the licence file from the e-mail on the window, or press <b>Import License…</b>.</li>
+    <li>Install Benjoni Video Assist – <a href="<?= h(download_url()) ?>" onclick="navigator.sendBeacon('../stats/hit.php?e=download')">download the app</a> (macOS 14 or later).</li>
+    <li>Open <b>Benjoni Video Assist → License…</b> and drop the licence file from the e-mail on the window, or press <b>Import License…</b>.</li>
     <li>Recording is on. After the trial the app still plays, edits and exports – <a href="<?= h(SITE_URL) ?>/#buy">buy a licence</a> to keep recording.</li>
   </ol>
   <p class="muted">No e-mail after a few minutes? Look in the spam folder, or write to <a href="mailto:<?= h(SUPPORT_EMAIL) ?>"><?= h(SUPPORT_EMAIL) ?></a>.</p>

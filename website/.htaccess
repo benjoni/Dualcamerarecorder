@@ -1,0 +1,9 @@
+# The site moved from dualrecorder.benjoni.com to videoassist.benjoni.com (2026-12-01).
+# Both names serve this same folder. Visitors of the old name are sent to the new one,
+# except what machines read there: version.json (installed apps check for updates)
+# and the Stripe webhook (Stripe does not follow redirects).
+RewriteEngine On
+RewriteCond %{HTTP_HOST} ^dualrecorder\.benjoni\.com$ [NC]
+RewriteCond %{REQUEST_URI} !^/version\.json$
+RewriteCond %{REQUEST_URI} !^/buy/webhook\.php$
+RewriteRule ^ https://videoassist.benjoni.com%{REQUEST_URI} [R=301,L]

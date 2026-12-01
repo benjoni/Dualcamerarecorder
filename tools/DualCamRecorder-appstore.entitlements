@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Mac App Store version (configuration AppStore, tools/appstore.sh). The website version uses
+	     DualCamRecorder-direct.entitlements (no sandbox). -->
+	<key>com.apple.security.app-sandbox</key>
+	<true/>
+	<!-- UltraStudio / DeckLink: the Desktop Video driver is reached over its XPC service
+	     (DeckLink SDK, "Sandboxing support on macOS", sample SignalGenerator). -->
+	<key>com.apple.security.temporary-exception.mach-lookup.global-name</key>
+	<string>com.blackmagic-design.desktopvideo.DeckLinkHardwareXPCService</string>
+	<key>com.apple.security.temporary-exception.shared-preference.read-only</key>
+	<string>com.blackmagic-design.desktopvideo.prefspanel</string>
+	<!-- Sound from the audio interface (Focusrite …). -->
+	<key>com.apple.security.device.audio-input</key>
+	<true/>
+	<!-- Live view for phones on the same Wi-Fi (web server + Bonjour name). -->
+	<key>com.apple.security.network.server</key>
+	<true/>
+	<key>com.apple.security.network.client</key>
+	<true/>
+	<!-- Project, recording and backup folders the user chooses (kept as security-scoped bookmarks),
+	     ~/Movies for the default project folder and the rescue folder. -->
+	<key>com.apple.security.files.user-selected.read-write</key>
+	<true/>
+	<key>com.apple.security.files.bookmarks.app-scope</key>
+	<true/>
+	<key>com.apple.security.assets.movies.read-write</key>
+	<true/>
+</dict>
+</plist>

@@ -60,7 +60,10 @@ struct SettingsView: View {
                 panel.canChooseFiles = false
                 panel.canCreateDirectories = true
                 panel.directoryURL = URL(fileURLWithPath: path)
-                if panel.runModal() == .OK, let url = panel.url { set(url.path) }
+                if panel.runModal() == .OK, let url = panel.url {
+                    FolderAccess.remember(url)
+                    set(url.path)
+                }
             }
             .disabled(controller.isRecording)
         }

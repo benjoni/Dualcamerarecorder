@@ -2,7 +2,7 @@
 // Copy to config.php ON THE SERVER ONLY (config.php is not in git) and fill in.
 // Stripe values: prices from Product catalog → DualCamRecorder, webhook secret from Developers → Webhooks.
 
-const SITE_URL = 'https://dualrecorder.benjoni.com';
+const SITE_URL = 'https://videoassist.benjoni.com';
 
 // Stripe: Developers → API keys (sk_test_… while testing, sk_live_… for real sales).
 const STRIPE_SECRET_KEY = 'sk_test_...';
@@ -20,7 +20,7 @@ const AUTOMATIC_TAX = true;
 const LICENSE_PRIVATE_KEY = '...';
 
 // E-mail with the licence.
-const MAIL_FROM = 'DualCamRecorder <office@benjoni.com>';   // must be an existing mailbox (the SMTP login)
+const MAIL_FROM = 'Benjoni Video Assist <office@benjoni.com>';   // must be an existing mailbox (the SMTP login)
 const MAIL_COPY_TO = '';          // your address for a copy of every licence e-mail (optional)
 const SUPPORT_EMAIL = 'support@benjoni.com';
 

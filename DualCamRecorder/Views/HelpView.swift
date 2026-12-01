@@ -20,7 +20,7 @@ struct HelpView: View {
 
     private var sections: some View {
             VStack(alignment: .leading, spacing: 22) {
-                Text("DualCamRecorder Help").font(.largeTitle.weight(.bold))
+                Text("Benjoni Video Assist Help").font(.largeTitle.weight(.bold))
 
                 section("General") {
                     key("⌘N", "New project (project list)")
@@ -88,13 +88,17 @@ struct HelpView: View {
 
                 section("Projects and license") {
                     term("Edit…  Open", "Project list: Edit… changes name, director, DoP and notes and has Show in Finder and Remove from list… (asks first; the folder and its clips stay on the disk – open it again with Open folder as project…). Open or double-click opens the project")
-                    term("License…", "DualCamRecorder menu: the ID of this Mac, Buy a License… (the shop on the website, with this ID filled in) and Import License… for the .dcrlicense file that comes by e-mail (or drop the file on the window). A license is for one Mac and never expires. Without a license everything works, but the DualCamRecorder logo is in the picture – screen, monitor, phones and the recording")
-                    term("Check for Updates…", "DualCamRecorder menu: is there a newer version on the website? The app also looks once a day (App settings → Updates) and shows what is new with Download – never while recording. Replace the app with the downloaded one; the license and the projects stay")
+                    #if APPSTORE
+                    term("License…", "Benjoni Video Assist menu: Buy Lifetime License (once, with your Apple Account – for all your Macs, never expires), Restore Purchases, and Import License… for a .dcrlicense file (or drop the file on the window). Without a license everything works for \(License.trialDays) days from the first launch, with the Benjoni Video Assist logo in the picture – screen, monitor, phones and the recording; then REC needs a license (the cameras still show live)")
+                    #else
+                    term("License…", "Benjoni Video Assist menu: the ID of this Mac, Buy a License… (the shop on the website, with this ID filled in) and Import License… for the .dcrlicense file that comes by e-mail (or drop the file on the window). A license is for one Mac and never expires. Without a license everything works for \(License.trialDays) days from the first launch, with the Benjoni Video Assist logo in the picture – screen, monitor, phones and the recording; then REC needs a license (the cameras still show live)")
+                    term("Check for Updates…", "Benjoni Video Assist menu: is there a newer version on the website? The app also looks once a day (App settings → Updates) and shows what is new with Download – never while recording. Replace the app with the downloaded one; the license and the projects stay")
+                    #endif
                     term("New license", "A license for the next period replaces the installed one; a license that ends earlier than the installed one (e.g. last month's file) is refused and the installed one stays")
                 }
 
                 section("Live view on phones") {
-                    term("dualcam.local", "App settings (⌘,): the address and QR code for phones on the same Wi-Fi. The name stays the same when the router gives the Mac a new IP address. Needs Local Network access for DualCamRecorder (macOS asks once); otherwise the Mac's own name (Mac-mini.local) is used")
+                    term("dualcam.local", "App settings (⌘,): the address and QR code for phones on the same Wi-Fi. The name stays the same when the router gives the Mac a new IP address. Needs Local Network access for Benjoni Video Assist (macOS asks once); otherwise the Mac's own name (Mac-mini.local) is used")
                     term("IP address", "QR code › IP address: for phones that cannot open .local names (some Android phones)")
                 }
 

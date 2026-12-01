@@ -32,13 +32,13 @@ $waiting = $paid && $licence === null;
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>DualCamRecorder – thank you</title>
+<title>Benjoni Video Assist – thank you</title>
 <?php if ($waiting): ?><meta http-equiv="refresh" content="3"><?php endif; ?>
 <link rel="stylesheet" href="shop.css">
 </head>
 <body>
 <main class="box">
-  <a class="brand" href="<?= h(SITE_URL) ?>/"><img src="../media/icon.png" alt="">DualCamRecorder</a>
+  <a class="brand" href="<?= h(SITE_URL) ?>/"><img src="../media/icon.png" alt="">Benjoni Video Assist</a>
 <?php if ($problem !== null): ?>
   <h1>Almost there</h1>
   <p><?= h($problem) ?></p>
@@ -55,8 +55,8 @@ $waiting = $paid && $licence === null;
      It was also sent to your e-mail.</p>
   <a class="btn live" href="licence.php?session_id=<?= h(rawurlencode($sessionID)) ?>">Download the licence</a>
   <ol class="steps">
-    <li>Install DualCamRecorder – <a href="<?= h(download_url()) ?>" onclick="navigator.sendBeacon('../stats/hit.php?e=download')">download the app</a> (macOS 13 or later).</li>
-    <li>Open <b>DualCamRecorder → License…</b> and drop the licence file on the window, or press <b>Import License…</b>.</li>
+    <li>Install Benjoni Video Assist – <a href="<?= h(download_url()) ?>" onclick="navigator.sendBeacon('../stats/hit.php?e=download')">download the app</a> (macOS 14 or later).</li>
+    <li>Open <b>Benjoni Video Assist → License…</b> and drop the licence file on the window, or press <b>Import License…</b>.</li>
     <li>Recording is on.<?php if (!$lifetime): ?> When the subscription renews, the new licence comes by e-mail – import it the same way.<?php endif; ?></li>
   </ol>
   <?php if (!$lifetime && defined('CUSTOMER_PORTAL_URL') && CUSTOMER_PORTAL_URL !== ''): ?>

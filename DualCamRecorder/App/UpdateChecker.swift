@@ -2,7 +2,7 @@
 //  UpdateChecker.swift
 //  DualCamRecorder
 //
-//  Tells the user that a newer build is on the website. Reads https://dualrecorder.benjoni.com/version.json
+//  Tells the user that a newer build is on the website. Reads https://videoassist.benjoni.com/version.json
 //  (written by tools/release.sh) at launch and once a day; nothing is sent about the user or the Mac.
 //  A newer build opens the Update window – never while recording (it waits for STOP). The download is done
 //  in the browser; the licence and the projects stay when the app is replaced.
@@ -57,7 +57,7 @@ final class UpdateChecker: ObservableObject {
         #if DEBUG
         if let custom = UserDefaults.standard.string(forKey: "updateFeedURL"), let url = URL(string: custom) { return url }
         #endif
-        return URL(string: "https://dualrecorder.benjoni.com/version.json")!
+        return URL(string: "https://videoassist.benjoni.com/version.json")!
     }
 
     var currentVersion: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?" }

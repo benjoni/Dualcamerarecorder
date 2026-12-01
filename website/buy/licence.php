@@ -21,6 +21,6 @@ if ($licence === null) { http_response_code(404); exit('The licence is not ready
 
 $file = $licence['file'];
 header('Content-Type: application/octet-stream');
-header("Content-Disposition: attachment; filename=\"DualCamRecorder.dcrlicense\"; filename*=UTF-8''" . rawurlencode($file));
+header("Content-Disposition: attachment; filename=\"Benjoni Video Assist.dcrlicense\"; filename*=UTF-8''" . rawurlencode($file));
 header('Cache-Control: no-store');
 echo $licence['licence'];

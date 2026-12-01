@@ -131,12 +131,12 @@ final class AudioInterfaceCapture: NSObject, ObservableObject, AVCaptureAudioDat
             AVCaptureDevice.requestAccess(for: .audio) { granted in
                 DispatchQueue.main.async {
                     if granted, self.wantedID == deviceID { self.start(deviceID: deviceID) }
-                    else if !granted { self.problem = "No access to audio inputs – allow DualCamRecorder in System Settings → Privacy & Security → Microphone" }
+                    else if !granted { self.problem = "No access to audio inputs – allow Benjoni Video Assist in System Settings → Privacy & Security → Microphone" }
                 }
             }
             return
         default:
-            problem = "No access to audio inputs – allow DualCamRecorder in System Settings → Privacy & Security → Microphone"
+            problem = "No access to audio inputs – allow Benjoni Video Assist in System Settings → Privacy & Security → Microphone"
             return
         }
         refreshDevices()

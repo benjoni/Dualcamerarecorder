@@ -1,2 +1,3 @@
 # What is new in the next release – one line each (lines starting with # are left out).
-Buy a License… opens the shop with the ID of this Mac filled in – only the name or company is left to fill in
+Without a license, recording works for 30 days with the logo in the picture – then recording needs a license
+Error messages under the Record controls no longer overlap the corner labels

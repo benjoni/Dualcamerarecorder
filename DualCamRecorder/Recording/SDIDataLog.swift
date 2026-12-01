@@ -30,7 +30,7 @@ final class SDIDataLog {
               let handle = try? FileHandle(forWritingTo: url) else { return nil }
         self.handle = handle
         write("""
-        DualCamRecorder – SDI data log, camera \(camera), started \(Date())
+        Benjoni Video Assist – SDI data log, camera \(camera), started \(Date())
         Lines are written only when something changes. To find the camera's record flag: wait a few seconds,
         press REC on the camera, wait, press STOP, wait – then look for packets that change at those moments.
         ANC = ancillary packet: DID / SDID (hex), line, data stream, length, data (hex). TC = camera timecode.

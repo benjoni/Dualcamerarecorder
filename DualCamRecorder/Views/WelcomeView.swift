@@ -64,7 +64,7 @@ struct WelcomeView: View {
                     .resizable()
                     .frame(width: 96, height: 96)
                     .padding(-12)   // the icon has a transparent margin
-                Text("DualCamRecorder").font(.largeTitle.weight(.bold))
+                Text("Benjoni Video Assist").font(.largeTitle.weight(.bold))
                 Text("Two-camera SDI recording and synced playback")
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
@@ -164,6 +164,7 @@ struct WelcomeView: View {
         panel.prompt = "Open"
         panel.directoryURL = projects.rootURL
         guard panel.runModal() == .OK, let url = panel.url else { return }
+        FolderAccess.remember(url)
         do {
             let entry = try projects.addExisting(folder: url)
             model.open(entry)
@@ -180,6 +181,7 @@ struct WelcomeView: View {
         panel.prompt = "Choose"
         panel.directoryURL = projects.rootURL
         guard panel.runModal() == .OK, let url = panel.url else { return }
+        FolderAccess.remember(url)
         settings.projectsRootPath = url.path
         projects.reload()
     }
@@ -345,6 +347,9 @@ struct ProjectEditSheet: View {
         panel.canCreateDirectories = true
         panel.prompt = "Choose"
         panel.directoryURL = location
-        if panel.runModal() == .OK, let url = panel.url { location = url }
+        if panel.runModal() == .OK, let url = panel.url {
+            FolderAccess.remember(url)
+            location = url
+        }
     }
 }

@@ -53,7 +53,7 @@ struct LiveViewSettingsSection: View {
                         .font(.title3)
                 }
                 if let host = server.hostName, host != LocalName.preferred {
-                    Text("For the shorter \(LocalName.preferred): allow DualCamRecorder in System Settings › Privacy & Security › Local Network, then switch the live view off and on (or another Mac on this network already uses the name)")
+                    Text("For the shorter \(LocalName.preferred): allow Benjoni Video Assist in System Settings › Privacy & Security › Local Network, then switch the live view off and on (or another Mac on this network already uses the name)")
                         .font(.caption).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }

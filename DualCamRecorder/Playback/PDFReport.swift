@@ -204,7 +204,7 @@ private struct ReportPage: View {
                         .foregroundStyle(Color(white: 0.3))
                 }
                 Spacer()
-                Text("DualCamRecorder")
+                Text("Benjoni Video Assist")
                     .font(.system(size: 10, weight: .semibold))
                     .foregroundStyle(Color(white: 0.5))
             }

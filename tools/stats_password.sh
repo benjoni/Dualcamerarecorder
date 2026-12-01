@@ -1,5 +1,5 @@
 #!/bin/bash
-# Sets the password of the visit statistics (https://dualrecorder.benjoni.com/stats/).
+# Sets the password of the visit statistics (https://videoassist.benjoni.com/stats/).
 # Asks for it twice (not shown) and writes only its hash to website/stats/password.php – upload that file.
 set -euo pipefail
 cd "$(dirname "$0")/../website"

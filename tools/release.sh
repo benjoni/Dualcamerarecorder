@@ -24,7 +24,7 @@ cd "$ROOT"
 PBX=DualCamRecorder.xcodeproj/project.pbxproj
 VERSION=$(grep -m1 'MARKETING_VERSION' "$PBX" | sed 's/.*= *\(.*\);/\1/')
 BUILD=$(grep -m1 'CURRENT_PROJECT_VERSION' "$PBX" | sed 's/.*= *\(.*\);/\1/')
-NAME="DualCamRecorder-$VERSION-$BUILD"
+NAME="BenjoniVideoAssist-$VERSION-$BUILD"
 echo "==> $NAME"
 
 echo "==> Building universal Release"
@@ -37,8 +37,8 @@ xcodebuild -project DualCamRecorder.xcodeproj -scheme DualCamRecorder -configura
 mkdir -p dist
 STAGE=$(mktemp -d)
 trap 'rm -rf "$STAGE"' EXIT
-APP="$STAGE/DualCamRecorder.app"
-ditto build-release/Build/Products/Release/DualCamRecorder.app "$APP"
+APP="$STAGE/Benjoni Video Assist.app"
+ditto "build-release/Build/Products/Release/Benjoni Video Assist.app" "$APP"
 xattr -cr "$APP"
 
 echo "==> Signing"
@@ -78,7 +78,7 @@ notes = []
 if os.path.exists(notes_file):
     notes = [l.strip().lstrip("-•").strip() for l in open(notes_file, encoding="utf-8") if l.strip() and not l.startswith("#")]
 print(json.dumps({"version": version, "build": int(build),
-                  "url": f"https://dualrecorder.benjoni.com/download/{zip_name}",
+                  "url": f"https://videoassist.benjoni.com/download/{zip_name}",
                   "notes": notes, "date": datetime.date.today().isoformat()}, ensure_ascii=False, indent=2))
 PY
   echo "==> Website: website/download/$NAME.zip and website/version.json – upload them:"

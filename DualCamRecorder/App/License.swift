@@ -6,13 +6,21 @@
 //  (.dcrlicense) made with tools/make_license.swift from the Mac ID shown in the app, signed with Benjoni's
 //  private key (Ed25519); the app only holds the public key, so a licence cannot be made or changed here.
 //  Without a valid licence everything works, but the DualCamRecorder logo is burned into every picture – screen,
-//  monitor, phones and the recording (PictureAdjuster, Watermark.logo).
+//  monitor, phones and the recording (PictureAdjuster, Watermark.logo). Recording without a licence only for
+//  `trialDays` days from the first launch (kept in the keychain too, so deleting the app does not start it again);
+//  then the cameras still show live, but REC asks for a licence.
 //  Release builds always need it; Debug builds only with -requireLicense YES (tests).
+//  App Store version (APPSTORE): the lifetime licence is also an In-App Purchase (StorePurchase below) – bought
+//  with the Apple Account, valid on all its Macs. A .dcrlicense file still works there too.
 //
 
 import Foundation
 import CryptoKit
 import IOKit
+import Security
+#if APPSTORE
+import StoreKit
+#endif
 
 final class License: ObservableObject {
     static let shared = License()
@@ -21,6 +29,10 @@ final class License: ObservableObject {
     private static let publicKey = "yT4BA0kHpaTEGncTmp1b7iWgnjMgpudIvWcyM3V1ReU="
     /// Days before the end when the app starts reminding.
     static let warningDays = 7
+    /// Days of recording without a licence (with the logo), counted from the first launch.
+    static let trialDays = 30
+    /// Posted when REC was pressed after the trial without a licence – the License window opens.
+    static let neededNotification = Notification.Name("DualCamRecorderLicenseNeeded")
 
     enum State: Equatable {
         case missing
@@ -33,6 +45,10 @@ final class License: ObservableObject {
     }
 
     @Published private(set) var state = State.missing
+    /// The valid licence is the App Store purchase (not a licence file).
+    @Published private(set) var viaAppStore = false
+    /// First launch of the app on this Mac (start of the trial).
+    let trialStart: Date
     /// This Mac's ID (XXXX-XXXX-XXXX-XXXX) – sent to Benjoni to get a licence.
     let machineID: String
 
@@ -50,7 +66,11 @@ final class License: ObservableObject {
         if let path = UserDefaults.standard.string(forKey: "licenseFile") { installed = URL(fileURLWithPath: path) }
         #endif
         self.file = file ?? installed
+        trialStart = Self.trialStartDate()
         refresh()
+        #if APPSTORE
+        DispatchQueue.main.async { StorePurchase.shared.start() }
+        #endif
     }
 
     /// Release: always; Debug: only with -requireLicense YES.
@@ -69,11 +89,23 @@ final class License: ObservableObject {
         return isRequired
     }
 
+    /// Days of the trial left, counting the day that has begun (nil once it is over). The time is never earlier
+    /// than the latest one the app has seen, so setting the clock back does not give days back.
+    var trialDaysLeft: Int? {
+        let now = max(Date().timeIntervalSince1970, UserDefaults.standard.double(forKey: lastSeenKey))
+        let end = trialStart.timeIntervalSince1970 + Double(Self.trialDays) * 86_400
+        guard now < end else { return nil }
+        return max(1, Int(ceil((end - now) / 86_400)))
+    }
+
+    /// REC does not start: a licence is required, there is no valid one and the trial is over.
+    var recordingBlocked: Bool { isRequired && !isValid && trialDaysLeft == nil }
+
     /// Bought once (the shop makes it for 100 years): shown as "Lifetime", no end date.
     var isLifetime: Bool { (daysLeft ?? 0) > 365 * 50 }
     /// The shop on the website, with the ID of this Mac filled in (the buyer only adds the name for the licence).
     var buyURL: URL {
-        var parts = URLComponents(string: "https://dualrecorder.benjoni.com/buy/")!
+        var parts = URLComponents(string: "https://videoassist.benjoni.com/buy/")!
         parts.queryItems = [URLQueryItem(name: "mac", value: machineID)]
         return parts.url!
     }
@@ -87,9 +119,19 @@ final class License: ObservableObject {
 
     /// Reads and checks the installed licence (launch, before each take, after importing).
     func refresh() {
-        let new = Self.check(file: file, machine: Self.normalized(machineID), lastSeenKey: lastSeenKey)
+        var new = Self.check(file: file, machine: Self.normalized(machineID), lastSeenKey: lastSeenKey)
+        var store = false
+        #if APPSTORE
+        if StorePurchase.isOwned, !Self.isValid(new) {
+            new = .valid(name: "App Store", expires: .distantFuture)
+            store = true
+        }
+        #endif
+        if store != viaAppStore { viaAppStore = store }
         if new != state { state = new }
     }
+
+    private static func isValid(_ state: State) -> Bool { if case .valid = state { return true } else { return false } }
 
     /// Checks a licence file and installs it when it is for this Mac (also an expired one, so the
     /// window shows why). Returns a problem to show, or nil when installed and valid.
@@ -142,9 +184,9 @@ final class License: ObservableObject {
         case format, signature, version
         var message: String {
             switch self {
-            case .format: return "This is not a DualCamRecorder license file."
+            case .format: return "This is not a Benjoni Video Assist license file."
             case .signature: return "The license is damaged or was changed."
-            case .version: return "This license needs a newer DualCamRecorder."
+            case .version: return "This license needs a newer Benjoni Video Assist."
             }
         }
     }
@@ -170,6 +212,11 @@ final class License: ObservableObject {
     }
 
     private static func check(file: URL, machine: String, lastSeenKey: String) -> State {
+        // The clock must not go back more than a day behind the latest time seen.
+        let now = Date()
+        let defaults = UserDefaults.standard
+        let lastSeen = defaults.double(forKey: lastSeenKey)
+        if now.timeIntervalSince1970 > lastSeen { defaults.set(now.timeIntervalSince1970, forKey: lastSeenKey) }
         guard let text = try? String(contentsOf: file, encoding: .utf8) else { return .missing }
         let payload: Payload
         switch verify(text) {
@@ -178,12 +225,7 @@ final class License: ObservableObject {
         }
         guard payload.machine == machine else { return .otherMac }
         guard let expires = ISO8601DateFormatter().date(from: payload.expires) else { return .invalid(Problem.format.message) }
-        // The clock must not go back more than a day behind the latest time seen.
-        let now = Date()
-        let defaults = UserDefaults.standard
-        let lastSeen = defaults.double(forKey: lastSeenKey)
         if lastSeen > 0, now.timeIntervalSince1970 < lastSeen - 86_400 { return .clockSetBack }
-        if now.timeIntervalSince1970 > lastSeen { defaults.set(now.timeIntervalSince1970, forKey: lastSeenKey) }
         guard now < expires else { return .expired(expires) }
         return .valid(name: payload.name, expires: expires)
     }
@@ -192,6 +234,56 @@ final class License: ObservableObject {
         var s = part.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
         while s.count % 4 != 0 { s += "=" }
         return Data(base64Encoded: s)
+    }
+
+    // MARK: - Trial
+
+    /// First launch: the earliest of the date in the preferences and in the keychain (the keychain stays when the
+    /// app or its preferences are deleted); saved to both. Debug: -trialStart <yyyy-MM-dd> for tests.
+    private static func trialStartDate() -> Date {
+        #if DEBUG
+        if let text = UserDefaults.standard.string(forKey: "trialStart") {
+            let parse = DateFormatter()
+            parse.dateFormat = "yyyy-MM-dd"
+            parse.timeZone = TimeZone(identifier: "UTC")
+            if let date = parse.date(from: text) { return date }
+        }
+        #endif
+        let key = "licenseTrialStart"
+        let now = Date().timeIntervalSince1970
+        var start = now
+        let saved = UserDefaults.standard.double(forKey: key)
+        if saved > 0 { start = min(start, saved) }
+        if let kept = keychainTrialStart() { start = min(start, kept) }
+        if saved != start { UserDefaults.standard.set(start, forKey: key) }
+        if keychainTrialStart() != start { saveKeychainTrialStart(start) }
+        return Date(timeIntervalSince1970: start)
+    }
+
+    private static var keychainQuery: [String: Any] {
+        [kSecClass as String: kSecClassGenericPassword,
+         kSecAttrService as String: (Bundle.main.bundleIdentifier ?? "DualCamRecorder") + ".trial",
+         kSecAttrAccount as String: "firstLaunch"]
+    }
+
+    private static func keychainTrialStart() -> Double? {
+        var query = keychainQuery
+        query[kSecReturnData as String] = true
+        query[kSecMatchLimit as String] = kSecMatchLimitOne
+        var item: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess, let data = item as? Data,
+              let text = String(data: data, encoding: .utf8), let value = Double(text), value > 0 else { return nil }
+        return value
+    }
+
+    private static func saveKeychainTrialStart(_ value: Double) {
+        let data = Data(String(value).utf8)
+        if SecItemUpdate(keychainQuery as CFDictionary, [kSecValueData as String: data] as CFDictionary) == errSecItemNotFound {
+            var add = keychainQuery
+            add[kSecValueData as String] = data
+            add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
+            SecItemAdd(add as CFDictionary, nil)
+        }
     }
 
     // MARK: - Mac ID
@@ -222,3 +314,105 @@ final class License: ObservableObject {
             .joined(separator: "-")
     }
 }
+
+#if APPSTORE
+/// App Store version: the lifetime licence as a non-consumable In-App Purchase. The purchase is remembered in the
+/// preferences, so the app does not wait for the App Store at launch (and works offline); only a refund
+/// (revocation) takes it away again – an empty answer from the App Store never does.
+@MainActor
+final class StorePurchase: ObservableObject {
+    static let shared = StorePurchase()
+    static let productID = "sk.dualcam.DualCamRecorder.lifetime"
+    private nonisolated static let ownedKey = "storeLifetimeOwned"
+
+    /// Bought (as last known) – read by License.refresh() from any thread.
+    nonisolated static var isOwned: Bool { UserDefaults.standard.bool(forKey: ownedKey) }
+
+    @Published private(set) var product: Product?
+    @Published private(set) var busy = false
+    /// Result of Buy / Restore to show in the License window (nil: nothing to say).
+    @Published var message: String?
+
+    private var updates: Task<Void, Never>?
+
+    /// Launch: listens for purchases made or refunded elsewhere, loads the price and checks the purchase.
+    func start() {
+        guard updates == nil else { return }
+        updates = Task { [weak self] in
+            for await result in Transaction.updates { await self?.handle(result) }
+        }
+        Task {
+            await loadProduct()
+            await checkEntitlement()
+        }
+    }
+
+    func loadProduct() async {
+        guard product == nil else { return }
+        product = try? await Product.products(for: [Self.productID]).first
+    }
+
+    func buy() async {
+        message = nil
+        await loadProduct()
+        guard let product else {
+            message = "The App Store cannot be reached – check the internet connection and try again."
+            return
+        }
+        busy = true
+        defer { busy = false }
+        do {
+            switch try await product.purchase() {
+            case .success(let result):
+                await handle(result)
+                if Self.isOwned { message = nil }
+            case .pending:
+                message = "The purchase waits for approval – the license is added as soon as it is approved."
+            case .userCancelled:
+                break
+            @unknown default:
+                break
+            }
+        } catch {
+            message = "The purchase did not go through: \(error.localizedDescription)"
+        }
+    }
+
+    /// Restore Purchases: asks the App Store again (may ask to sign in).
+    func restore() async {
+        message = nil
+        busy = true
+        defer { busy = false }
+        do { try await AppStore.sync() } catch {
+            message = "The App Store cannot be reached: \(error.localizedDescription)"
+            return
+        }
+        await checkEntitlement()
+        if !Self.isOwned { message = "No purchase of the lifetime license was found for this Apple Account." }
+    }
+
+    private func handle(_ result: VerificationResult<Transaction>) async {
+        guard case .verified(let transaction) = result, transaction.productID == Self.productID else { return }
+        setOwned(transaction.revocationDate == nil)
+        await transaction.finish()
+    }
+
+    /// The current purchase; a refunded one takes the licence away, no answer keeps what is remembered.
+    private func checkEntitlement() async {
+        for await result in Transaction.currentEntitlements {
+            if case .verified(let t) = result, t.productID == Self.productID, t.revocationDate == nil {
+                setOwned(true)
+                return
+            }
+        }
+        if let latest = await Transaction.latest(for: Self.productID), case .verified(let t) = latest {
+            setOwned(t.revocationDate == nil)
+        }
+    }
+
+    private func setOwned(_ owned: Bool) {
+        if owned != Self.isOwned { UserDefaults.standard.set(owned, forKey: Self.ownedKey) }
+        License.shared.refresh()
+    }
+}
+#endif

@@ -443,3 +443,66 @@ final class ProjectStore: ObservableObject {
         defaults.set((defaults.stringArray(forKey: knownKey) ?? []).filter { $0 != path }, forKey: knownKey)
     }
 }
+
+/// App Store version (App Sandbox): the app may only use folders the user chose in an Open panel, and ~/Movies.
+/// Every chosen folder is remembered as a security-scoped bookmark and opened again at launch and whenever a disk
+/// is connected (backup disk, recording disk). Outside the sandbox (website version) this does nothing.
+enum FolderAccess {
+    static let isSandboxed = ProcessInfo.processInfo.environment["APP_SANDBOX_CONTAINER_ID"] != nil
+    private static let key = "folderBookmarks"
+    private static var opened: Set<String> = []
+    private static var watching = false
+
+    /// The user's real ~/Movies (in the sandbox the usual APIs return the app's container).
+    static var moviesFolder: URL {
+        if let home = getpwuid(getuid())?.pointee.pw_dir {
+            return URL(fileURLWithPath: String(cString: home), isDirectory: true).appendingPathComponent("Movies", isDirectory: true)
+        }
+        return FileManager.default.urls(for: .moviesDirectory, in: .userDomainMask).first
+            ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Movies")
+    }
+
+    /// A folder the user has just chosen (Open panel): keep access to it, now and after the next launch.
+    static func remember(_ url: URL) {
+        guard isSandboxed else { return }
+        open(url)
+        guard let data = try? url.bookmarkData(options: .withSecurityScope, includingResourceValuesForKeys: nil,
+                                               relativeTo: nil) else { return }
+        var all = saved
+        all[url.standardizedFileURL.path] = data
+        UserDefaults.standard.set(all, forKey: key)
+    }
+
+    /// Launch (and a disk connected): opens every remembered folder that is there now.
+    static func restore() {
+        guard isSandboxed else { return }
+        if !watching {
+            watching = true
+            NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didMountNotification, object: nil,
+                                                              queue: .main) { _ in restore() }
+        }
+        var all = saved
+        var changed = false
+        for (path, data) in all where !opened.contains(path) {
+            var stale = false
+            // A folder on a disk that is not connected does not resolve now – it stays remembered.
+            guard let url = try? URL(resolvingBookmarkData: data, options: .withSecurityScope, relativeTo: nil,
+                                     bookmarkDataIsStale: &stale) else { continue }
+            open(url, as: path)
+            if stale, let fresh = try? url.bookmarkData(options: .withSecurityScope, includingResourceValuesForKeys: nil,
+                                                       relativeTo: nil) {
+                all[path] = fresh
+                changed = true
+            }
+        }
+        if changed { UserDefaults.standard.set(all, forKey: key) }
+    }
+
+    private static var saved: [String: Data] { UserDefaults.standard.dictionary(forKey: key) as? [String: Data] ?? [:] }
+
+    private static func open(_ url: URL, as path: String? = nil) {
+        let path = path ?? url.standardizedFileURL.path
+        guard !opened.contains(path), url.startAccessingSecurityScopedResource() else { return }
+        opened.insert(path)
+    }
+}

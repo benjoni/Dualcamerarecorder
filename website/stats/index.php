@@ -38,7 +38,7 @@ function country_label(string $cc): string {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>DualCamRecorder – visits</title>
+<title>Benjoni Video Assist – visits</title>
 <style>
 :root { --bg:#0c0c0d; --panel:#17171a; --line:#2a2a2e; --ink:#f2f0ea; --muted:#a3a09a; --tally:#e5342a; --amber:#f0a234; color-scheme: dark; }
 * { box-sizing: border-box; }
@@ -118,7 +118,7 @@ form.period { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 ?>
   <div style="display:flex;justify-content:space-between;align-items:baseline;gap:16px;flex-wrap:wrap">
     <h1>Visits · <?= h($periodLabel) ?></h1>
-    <span class="muted">dualrecorder.benjoni.com · days in UTC · <a href="?logout">log out</a></span>
+    <span class="muted">videoassist.benjoni.com · days in UTC · <a href="?logout">log out</a></span>
   </div>
   <form class="period" method="get">
     <?php foreach ($presets as $label => [$pf, $pt]): ?>

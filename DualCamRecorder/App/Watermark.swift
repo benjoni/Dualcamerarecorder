@@ -73,7 +73,7 @@ enum Watermark {
     // MARK: - Logo without a licence
 
     /// Without a valid licence the app records with this logo in the middle of every picture (PictureAdjuster):
-    /// the BENJONI double B (as on a camera without signal), "DualCamRecorder" and the website, half transparent. A frame-sized picture with alpha
+    /// the BENJONI double B (as on a camera without signal), the app name and the website, half transparent. A frame-sized picture with alpha
     /// (premultiplied BGRA), nil if it cannot be drawn.
     static func logo(width: Int, height: Int) -> CGImage? {
         guard width > 0, height > 0, let space = CGColorSpace(name: CGColorSpace.sRGB),
@@ -109,9 +109,14 @@ enum Watermark {
             CTLineDraw(line, ctx)
         }
         let nameSize = unit * 0.085
-        draw("DualCamRecorder", font: "HelveticaNeue-Bold", size: nameSize, color: CGColor(gray: 1, alpha: 1),
+        draw("Benjoni Video Assist", font: "HelveticaNeue-Bold", size: nameSize, color: CGColor(gray: 1, alpha: 1),
              baseline: h / 2 - nameSize * 1.05)
-        draw("Unlicensed · dualrecorder.benjoni.com", font: "HelveticaNeue-Medium", size: nameSize * 0.42,
+        #if APPSTORE
+        let unlicensed = "Unlicensed"   // no website in the App Store version (it would point to the other shop)
+        #else
+        let unlicensed = "Unlicensed · videoassist.benjoni.com"
+        #endif
+        draw(unlicensed, font: "HelveticaNeue-Medium", size: nameSize * 0.42,
              color: CGColor(gray: 1, alpha: 1), baseline: h / 2 - nameSize * 1.85)
         ctx.endTransparencyLayer()
         return ctx.makeImage()

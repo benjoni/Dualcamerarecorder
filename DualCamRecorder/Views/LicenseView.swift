@@ -16,6 +16,9 @@ struct LicenseView: View {
     @State private var messageIsError = false
     @State private var copied = false
     @State private var dropTargeted = false
+    #if APPSTORE
+    @ObservedObject var store = StorePurchase.shared
+    #endif
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
@@ -23,7 +26,7 @@ struct LicenseView: View {
                 Image(systemName: statusIcon).font(.system(size: 30)).foregroundStyle(statusColor)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(statusTitle).font(.title2.weight(.bold))
-                    if let detail = statusDetail { Text(detail).foregroundStyle(.secondary) }
+                    if let detail = statusDetail { Text(detail).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
                 }
             }
 
@@ -42,16 +45,48 @@ struct LicenseView: View {
                         Label(copied ? "Copied" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc")
                     }
                 }
+                #if APPSTORE
+                Text("A .dcrlicense license file works only on the Mac with this ID.")
+                    .font(.callout).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                #else
                 Text("Buy a License… opens the shop with this ID filled in – the license works only on this Mac and never expires.")
                     .font(.callout).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
+                #endif
             }
 
+            #if APPSTORE
+            if !license.isValid {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        Button { Task { await store.buy() } } label: {
+                            Label(store.product.map { "Buy Lifetime License – \($0.displayPrice)" } ?? "Buy Lifetime License",
+                                  systemImage: "cart")
+                        }
+                        .controlSize(.large).keyboardShortcut(.defaultAction)
+                        Button("Restore Purchases") { Task { await store.restore() } }
+                            .controlSize(.large)
+                        if store.busy { ProgressView().controlSize(.small) }
+                    }
+                    .disabled(store.busy)
+                    Text("Paid once with your Apple Account – no subscription. It works on every Mac where you use this Apple Account, with every update.")
+                        .font(.callout).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            if let note = store.message {
+                Text(note).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+            }
+            #endif
+
             HStack {
+                #if !APPSTORE
                 if !license.isValid {
                     Button { NSWorkspace.shared.open(license.buyURL) } label: { Label("Buy a License…", systemImage: "cart") }
                         .controlSize(.large).keyboardShortcut(.defaultAction)
                 }
+                #endif
                 Button { chooseFile() } label: { Label("Import License…", systemImage: "key") }
                     .controlSize(.large)
                 Text("or drop the .dcrlicense file here").foregroundStyle(.secondary)
@@ -63,7 +98,7 @@ struct LicenseView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
 
-            Text("Without a license everything works, but the DualCamRecorder logo is in the picture – on the screen, the monitor, the phones and in the recording.")
+            Text("Without a license everything works for \(License.trialDays) days from the first launch, with the Benjoni Video Assist logo in the picture – on the screen, the monitor, the phones and in the recording. Then recording needs a license.")
                 .font(.caption).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -77,7 +112,12 @@ struct LicenseView: View {
             }
             return true
         }
-        .onAppear { license.refresh() }
+        .onAppear {
+            license.refresh()
+            #if APPSTORE
+            Task { await store.loadProduct() }
+            #endif
+        }
     }
 
     private func chooseFile() {
@@ -106,21 +146,22 @@ struct LicenseView: View {
     private var statusIcon: String {
         switch license.state {
         case .valid: return (license.daysLeft ?? 99) <= License.warningDays ? "exclamationmark.circle.fill" : "checkmark.seal.fill"
-        default: return "xmark.seal.fill"
+        default: return license.trialDaysLeft == nil ? "xmark.seal.fill" : "clock.fill"
         }
     }
 
     private var statusColor: Color {
         switch license.state {
         case .valid: return (license.daysLeft ?? 99) <= License.warningDays ? .orange : .green
-        default: return .red
+        default: return license.trialDaysLeft == nil ? .red : .orange
         }
     }
 
     private var statusTitle: String {
         switch license.state {
+        case .valid where license.viaAppStore: return "Lifetime license"
         case .valid(let name, _): return "Licensed to \(name)"
-        case .missing: return "No license"
+        case .missing: return license.trialDaysLeft == nil ? "Trial is over" : "Free trial"
         case .invalid: return "License not valid"
         case .otherMac: return "License for another Mac"
         case .expired: return "License expired"
@@ -133,18 +174,28 @@ struct LicenseView: View {
         date.dateStyle = .long
         date.timeStyle = .short
         switch license.state {
+        case .valid where license.viaAppStore:
+            return "Bought in the App Store – no end date."
         case .valid where license.isLifetime:
             return "Lifetime license – no end date."
         case .valid(_, let expires):
             let days = license.daysLeft ?? 0
             let left = days == 0 ? "last day" : "\(days) day\(days == 1 ? "" : "s") left"
             return "Valid until \(date.string(from: expires)) – \(left)"
-        case .missing: return "Recording works with the DualCamRecorder logo in the picture."
-        case .invalid(let why): return why + " The logo is in the picture."
-        case .otherMac: return "The installed license belongs to a different Mac. The logo is in the picture."
-        case .expired(let when): return "Expired \(date.string(from: when)). The logo is in the picture."
-        case .clockSetBack: return "Correct the Mac's date and time – until then the logo is in the picture."
+        case .missing: return trial
+        case .invalid(let why): return why + " " + trial
+        case .otherMac: return "The installed license belongs to a different Mac. " + trial
+        case .expired(let when): return "Expired \(date.string(from: when)). " + trial
+        case .clockSetBack: return "Correct the Mac's date and time. " + trial
         }
+    }
+
+    /// Without a valid license: how long the trial still records, or that it is over.
+    private var trial: String {
+        guard let days = license.trialDaysLeft else {
+            return "The \(License.trialDays)-day trial is over – recording needs a license. The cameras still show live."
+        }
+        return "Trial: \(days) day\(days == 1 ? "" : "s") left to record, with the Benjoni Video Assist logo in the picture."
     }
 }
 
@@ -169,16 +220,18 @@ struct LicenseBadge: View {
         switch license.state {
         case .valid(let name, _):
             let days = license.daysLeft ?? 0
+            if license.viaAppStore { return "Lifetime license" }
             return days <= License.warningDays ? "License: \(days == 0 ? "last day" : "\(days) days left")" : "Licensed to \(name)"
-        case .expired: return "License expired – logo in the picture"
-        default: return "No license – logo in the picture"
+        default:
+            guard let days = license.trialDaysLeft else { return "Trial is over – a license is needed to record" }
+            return "Trial: \(days) day\(days == 1 ? "" : "s") left – logo in the picture"
         }
     }
 
     private var icon: String { license.isValid ? "checkmark.seal" : "xmark.seal" }
 
     private var color: Color {
-        guard license.isValid else { return .red }
+        guard license.isValid else { return license.trialDaysLeft == nil ? .red : .orange }
         return (license.daysLeft ?? 99) <= License.warningDays ? .orange : .secondary
     }
 }

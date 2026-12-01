@@ -84,7 +84,7 @@ function webhook_signature_ok(string $payload, string $header, string $secret): 
 const BUY_PROBLEMS = [
     'form' => 'Please use the form.',
     'setup' => 'Buying is not possible right now. Please write to support@benjoni.com.',
-    'mac' => 'The ID of the Mac is missing – open DualCamRecorder → License… and press Buy a License….',
+    'mac' => 'The ID of the Mac is missing – open Benjoni Video Assist → License… and press Buy a License….',
     'name' => 'Fill in the name the licence is for (person or company).',
     'stripe' => 'The payment page could not be opened. Please try again in a moment.',
 ];
@@ -126,7 +126,7 @@ function make_licence(string $name, string $mac, int $expires): string {
 
 function licence_file_name(string $name): string {
     $safe = rtrim(trim(preg_replace('/[\/\\\\:*?"<>|]+/', '-', $name)), '.');
-    return 'DualCamRecorder License – ' . ($safe === '' ? 'Customer' : $safe) . '.dcrlicense';
+    return 'Benjoni Video Assist License – ' . ($safe === '' ? 'Customer' : $safe) . '.dcrlicense';
 }
 
 /** Licence of a paid one-time Checkout session (written by the webhook), or null. */
@@ -153,25 +153,25 @@ function mail_licence(string $to, string $name, string $licence, int $expires, s
     $site = SITE_URL;
     $download = download_url();
     if ($plan === 'lifetime') {
-        $what = "thank you for buying DualCamRecorder.\n\nYour lifetime licence is attached. It is made for one Mac and never needs renewing.";
+        $what = "thank you for buying Benjoni Video Assist.\n\nYour lifetime licence is attached. It is made for one Mac and never needs renewing.";
         $after = "Keep this e-mail: the same file works again after reinstalling the app on this Mac.";
     } else {
-        $what = "thank you for your DualCamRecorder subscription ($plan).\n\nYour licence is attached. It is made for one Mac and is valid until $until.";
+        $what = "thank you for your Benjoni Video Assist subscription ($plan).\n\nYour licence is attached. It is made for one Mac and is valid until $until.";
         $after = "Every time the subscription renews you get a new licence file by e-mail – import it the same way.";
     }
     $text = <<<TXT
 Hello $name,
 
 $what
-1. Install DualCamRecorder: $download
-2. Open DualCamRecorder → License… and drop the attached file on the window, or press Import License….
+1. Install Benjoni Video Assist: $download
+2. Open Benjoni Video Assist → License… and drop the attached file on the window, or press Import License….
 
 $after
 
 Benjoni s.r.o.
 $site
 TXT;
-    return mail_with_licence($to, 'Your DualCamRecorder licence', $text, licence_file_name($name), $licence,
+    return mail_with_licence($to, 'Your Benjoni Video Assist licence', $text, licence_file_name($name), $licence,
                              defined('SUPPORT_EMAIL') ? SUPPORT_EMAIL : '');
 }
 
@@ -183,9 +183,9 @@ function mail_trial_licence(string $to, string $name, string $licence, int $expi
     $text = <<<TXT
 Hello $name,
 
-here is your free DualCamRecorder trial licence. It is made for one Mac and is valid until $until.
-1. Install DualCamRecorder: $download
-2. Open DualCamRecorder → License… and drop the attached file on the window, or press Import License….
+here is your free Benjoni Video Assist trial licence. It is made for one Mac and is valid until $until.
+1. Install Benjoni Video Assist: $download
+2. Open Benjoni Video Assist → License… and drop the attached file on the window, or press Import License….
 
 Recording is on for the trial. After it the app still opens, plays, edits and exports – only recording stops.
 To keep recording, buy a licence: $site/#buy
@@ -195,7 +195,7 @@ Questions or feedback – just reply to this e-mail.
 Benjoni s.r.o.
 $site
 TXT;
-    return mail_with_licence($to, 'Your DualCamRecorder trial licence', $text, licence_file_name($name), $licence,
+    return mail_with_licence($to, 'Your Benjoni Video Assist trial licence', $text, licence_file_name($name), $licence,
                              defined('SUPPORT_EMAIL') ? SUPPORT_EMAIL : '');
 }
 

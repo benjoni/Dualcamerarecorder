@@ -86,9 +86,8 @@ final class AppSettings: ObservableObject {
     }
 
     init() {
-        let movies = FileManager.default.urls(for: .moviesDirectory, in: .userDomainMask).first
-            ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Movies")
-        let defaultFolder = movies.appendingPathComponent("DualCamRecorder").path
+        FolderAccess.restore()
+        let defaultFolder = FolderAccess.moviesFolder.appendingPathComponent("DualCamRecorder").path
 
         recordFolderPath = defaults.string(forKey: "recordFolderPath") ?? defaultFolder
         projectsRootPath = defaults.string(forKey: "projectsRootPath") ?? defaultFolder

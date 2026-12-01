@@ -232,7 +232,10 @@ struct ProjectSettingsView: View {
         panel.message = "Choose the backup disk or a folder on it – a folder named like the project is created inside."
         if !settings.backupRootPath.isEmpty { panel.directoryURL = URL(fileURLWithPath: settings.backupRootPath) }
         else { panel.directoryURL = URL(fileURLWithPath: "/Volumes") }
-        if panel.runModal() == .OK, let url = panel.url { settings.backupRootPath = url.path }
+        if panel.runModal() == .OK, let url = panel.url {
+            FolderAccess.remember(url)
+            settings.backupRootPath = url.path
+        }
     }
 
     private func inUse(_ camera: ProjectCamera) -> Bool {

@@ -311,8 +311,14 @@ final class RecordingController: NSObject, ObservableObject, DLDeviceBrowserDele
     func startRecording(rehearsal: Bool = false) {
         guard state == .idle else { return }
         errorMessage = nil
-        // Licence (expiry is checked again before every take): without one the logo is in the picture.
+        // Licence (expiry is checked again before every take): without one the logo is in the picture, and
+        // after the trial nothing is recorded – the License window opens.
         License.shared.refresh()
+        if License.shared.recordingBlocked {
+            errorMessage = "The \(License.trialDays)-day trial is over – recording needs a license (Benjoni Video Assist → License…)."
+            NotificationCenter.default.post(name: License.neededNotification, object: nil)
+            return
+        }
         let folder = settings.recordFolderURL
         do {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -633,6 +639,7 @@ final class RecordingController: NSObject, ObservableObject, DLDeviceBrowserDele
         panel.prompt = "Choose"
         panel.directoryURL = settings.recordFolderURL
         if panel.runModal() == .OK, let url = panel.url {
+            FolderAccess.remember(url)
             settings.recordFolderPath = url.path
             refreshNextTake()
             updateDiskSpace()
@@ -675,9 +682,7 @@ final class RecordingController: NSObject, ObservableObject, DLDeviceBrowserDele
     /// `~/Movies/DualCamRecorder Rescue/<project folder>` – for the slate of a take whose disk went away.
     private static func rescueFolder(for folder: URL?) -> URL? {
         guard let folder else { return nil }
-        let movies = FileManager.default.urls(for: .moviesDirectory, in: .userDomainMask).first
-            ?? FileManager.default.homeDirectoryForCurrentUser
-        return movies.appendingPathComponent("DualCamRecorder Rescue", isDirectory: true)
+        return FolderAccess.moviesFolder.appendingPathComponent("DualCamRecorder Rescue", isDirectory: true)
             .appendingPathComponent(folder.lastPathComponent, isDirectory: true)
     }
 

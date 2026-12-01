@@ -34,7 +34,7 @@ struct UpdateView: View {
     private var content: some View {
         switch updates.state {
         case .available(let info):
-            Text("DualCamRecorder \(info.version) (\(info.build)) is available").font(.title2.weight(.bold))
+            Text("Benjoni Video Assist \(info.version) (\(info.build)) is available").font(.title2.weight(.bold))
             Text("You have \(updates.currentVersion) (\(updates.currentBuild)).").foregroundStyle(.secondary)
             if let notes = info.notes, !notes.isEmpty {
                 Text("What's new").font(.headline).padding(.top, 6)
@@ -47,7 +47,7 @@ struct UpdateView: View {
                     }
                 }
             }
-            Text("Download the zip, quit DualCamRecorder and replace the app with the new one (e.g. in Applications). Your license and projects stay.")
+            Text("Download the zip, quit Benjoni Video Assist and replace the app with the new one (e.g. in Applications). Your license and projects stay.")
                 .font(.callout).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 6)
@@ -71,7 +71,7 @@ struct UpdateView: View {
             Text("Checking for updates…").font(.title2.weight(.bold))
             ProgressView().controlSize(.small)
         case .upToDate:
-            Text("DualCamRecorder is up to date").font(.title2.weight(.bold))
+            Text("Benjoni Video Assist is up to date").font(.title2.weight(.bold))
             Text("You have the newest version, \(updates.currentVersion) (\(updates.currentBuild)).").foregroundStyle(.secondary)
             okButton
         case .failed(let message):
@@ -79,7 +79,7 @@ struct UpdateView: View {
             Text(message).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             okButton
         case .idle:
-            Text("DualCamRecorder \(updates.currentVersion) (\(updates.currentBuild))").font(.title2.weight(.bold))
+            Text("Benjoni Video Assist \(updates.currentVersion) (\(updates.currentBuild))").font(.title2.weight(.bold))
             okButton
         }
     }
@@ -95,11 +95,14 @@ struct UpdateView: View {
 }
 
 /// DualCamRecorder menu → Check for Updates….
+/// The App Store version is updated by the App Store – no own update check there.
 struct UpdateMenuButton: View {
     var body: some View {
+        #if !APPSTORE
         Button("Check for Updates…") {
             Task { await UpdateChecker.shared.check(manual: true) }
         }
+        #endif
     }
 }
 
@@ -108,6 +111,7 @@ struct UpdateSettingsSection: View {
     @ObservedObject var updates = UpdateChecker.shared
 
     var body: some View {
+        #if !APPSTORE
         Section("Updates") {
             Toggle("Check for new versions automatically (once a day)", isOn: $updates.automatic)
             HStack {
@@ -115,9 +119,10 @@ struct UpdateSettingsSection: View {
                 Spacer()
                 Button("Check Now") { Task { await updates.check(manual: true) } }
             }
-            Text("Reads dualrecorder.benjoni.com/version.json – nothing about you or this Mac is sent.")
+            Text("Reads videoassist.benjoni.com/version.json – nothing about you or this Mac is sent.")
                 .font(.caption).foregroundStyle(.secondary)
         }
+        #endif
     }
 }
 
@@ -129,6 +134,9 @@ struct UpdateWindowOpener: ViewModifier {
     @Environment(\.openWindow) private var openWindow
 
     func body(content: Content) -> some View {
+        #if APPSTORE
+        content
+        #else
         content
             .task {
                 updates.isBusy = { [weak recorder] in recorder?.isRecording ?? false }
@@ -140,5 +148,6 @@ struct UpdateWindowOpener: ViewModifier {
             openWindow(id: "update")
             NSApp.activate(ignoringOtherApps: true)
         }
+        #endif
     }
 }

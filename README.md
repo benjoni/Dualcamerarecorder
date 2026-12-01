@@ -1,5 +1,10 @@
 # DualCamRecorder
 
+> **Názov pre používateľov: „Benjoni Video Assist“** (od 2026-12-01; App Store, menu, okná, vodotlač, web).
+> Interne ostáva „DualCamRecorder“: projekt, modul (`PRODUCT_MODULE_NAME`), bundle ID `sk.dualcam.DualCamRecorder`,
+> priečinky `~/Movies/DualCamRecorder`, `Application Support/DualCamRecorder` (licencia, LUTy), soľ Mac ID
+> a formát licencie – aby existujúci zákazníci nič nestratili. Appka sa volá `Benjoni Video Assist.app`.
+
 Natívna macOS aplikácia (Swift / SwiftUI + Objective-C++ most na Blackmagic DeckLink SDK) na
 **súčasné nahrávanie dvoch SDI kamier** cez dve Blackmagic UltraStudio Recorder 3G do ProRes 422
 `.mov` a **synchronizované prehrávanie** dvojice záberov (nahrávanie a prehrávanie sa striedajú, nebežia naraz).
@@ -31,9 +36,14 @@ Rozhranie aplikácie je **v angličtine** (Record / Playback / Slate …); tento
 
 ### Licencia (DualCamRecorder → License…, riadok vľavo dole na úvodnej stránke)
 - Bez platnej licencie **pre tento Mac** funguje všetko, ale do obrazu sa vpáli logo BENJONI (dvojité B)
-  s „DualCamRecorder · Unlicensed · dualrecorder.benjoni.com“ – obrazovka, monitor, telefóny aj nahraný súbor
+  s „Benjoni Video Assist · Unlicensed · videoassist.benjoni.com“ (App Store build: len „Unlicensed“) – obrazovka, monitor, telefóny aj nahraný súbor
   (`PictureAdjuster` + `Watermark.logo`). Po importe licencie logo hneď zmizne. Debug: `-requireLicense YES`,
   `-licenseFile <cesta>` namiesto nainštalovanej licencie.
+- **Skúšobná doba 30 dní** (`License.trialDays`) od prvého spustenia: bez licencie sa nahráva s logom, potom REC
+  nenahrá (kamery ostanú živé), ukáže hlásenie a otvorí okno License. Začiatok je v preferenciách aj v kľúčenke
+  (`<bundle id>.trial`), platí skorší – zmazanie appky ani preferencií skúšku neobnoví; vrátenie hodín nepomôže
+  (`licenseLastSeen`). Na webe sa 30 dní nespomína. Debug: `-trialStart yyyy-MM-dd`, test
+  `-trialTestDir <priečinok> -trialTestProject <projekt>` (stlačí REC a zapíše `trial.log`).
 - Okno License ukáže **ID tohto Macu** (16 znakov, z hardvérového UUID – po reinštalácii macOS ostáva) s tlačidlom
   Copy. Licenciu (súbor `.dcrlicense`) importuješ tlačidlom Import License… alebo ho pretiahneš do okna.
 - Licencia je podpísaná (Ed25519), appka má len verejný kľúč – súbor sa nedá upraviť ani preniesť na iný Mac.
@@ -45,6 +55,18 @@ Rozhranie aplikácie je **v angličtine** (Record / Playback / Slate …); tento
 - **Predaj:** doživotná licencia 200 € + DPH jednorazovo (Stripe Checkout, `PRICE_LIFETIME` v `buy/config.php`).
   Webhook `checkout.session.completed` vyrobí licenciu na 100 rokov (appka ukáže „Lifetime license“) a pošle ju
   e-mailom. Staré predplatné (`invoice.paid`) kód ešte vie spracovať.
+- **Mac App Store verzia** (konfigurácia `AppStore`, schéma „DualCamRecorder App Store“, `#if APPSTORE`):
+  - Rovnaký bundle ID `sk.dualcam.DualCamRecorder`, App Sandbox (`tools/DualCamRecorder-appstore.entitlements`):
+    DeckLink cez XPC výnimky podľa Blackmagic SDK, mikrofón, sieť (živý náhľad), ~/Movies a priečinky zvolené
+    v Open paneli – pamätajú sa ako security-scoped bookmarky (`FolderAccess` v `ProjectStore.swift`, znova sa
+    otvoria pri štarte aj po pripojení disku).
+  - Licencia = In-App Purchase non-consumable `sk.dualcam.DualCamRecorder.lifetime` (249,99 € s DPH), Buy Lifetime
+    License + Restore Purchases v okne License (`StorePurchase` v `License.swift`). Nákup sa pamätá v nastaveniach,
+    zruší ho len refund. Licenčný súbor `.dcrlicense` z webu tam funguje tiež, ale appka web ani Stripe nespomína
+    (ani vodotlač, ani Help); vlastná kontrola aktualizácií je vypnutá.
+  - Test nákupu v Xcode: schéma „DualCamRecorder App Store“ → Run (StoreKit súbor `DualCamRecorder.storekit`).
+  - Vydanie: zvýš `CURRENT_PROJECT_VERSION`, `tools/appstore.sh` (len archív + .pkg) alebo
+    `tools/appstore.sh --upload` (do App Store Connect; účet prihlásený v Xcode → Settings → Accounts).
 - 14-dňová skúška (`website/buy/trial.php`) sa už nepoužíva – web ponúka voľné stiahnutie s logom v obraze.
 - Licenciu ručne: appka **DCR License Maker** (`tools/LicenseMaker/build.sh` → `~/Applications`, alias na ploche)
   alebo príkazový riadok nižšie.
@@ -467,7 +489,7 @@ musia v prehrávaní padnúť na rovnakú snímku.
 
 ## Požiadavky
 
-- macOS 13 Ventura alebo novší, Apple Silicon aj Intel.
+- macOS 14 Sonoma alebo novší, Apple Silicon aj Intel.
 - Xcode 15 alebo novší (testované nastavenia: Swift 5 režim).
 - **Blackmagic Desktop Video** (ovládač) – nainštalovaný `/Library/Frameworks/DeckLinkAPI.framework`.
 - **Blackmagic DeckLink SDK** 12.x – 15.x rozbalené do `./DeckLinkSDK` tak, aby existoval

@@ -1,9 +1,10 @@
 {
   "version": "1.0",
-  "build": 15,
-  "url": "https://dualrecorder.benjoni.com/download/DualCamRecorder-1.0-15.zip",
+  "build": 16,
+  "url": "https://videoassist.benjoni.com/download/DualCamRecorder-1.0-16.zip",
   "notes": [
-    "Buy a License… opens the shop with the ID of this Mac filled in – only the name or company is left to fill in"
+    "Without a license, recording works for 30 days with the logo in the picture – then recording needs a license",
+    "Error messages under the Record controls no longer overlap the corner labels"
   ],
   "date": "2026-11-30"
 }

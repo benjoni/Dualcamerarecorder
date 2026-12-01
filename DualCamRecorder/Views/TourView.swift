@@ -18,7 +18,7 @@ enum TourStep: Int, CaseIterable {
 
     var title: String {
         switch self {
-        case .newProject: return "Welcome to DualCamRecorder"
+        case .newProject: return "Welcome to Benjoni Video Assist"
         case .tabs: return "Four workspaces"
         case .projectSettings: return "Connect the cameras"
         case .camera: return "Camera panel"

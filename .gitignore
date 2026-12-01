@@ -8,6 +8,7 @@ DualCamRecorder.xcodeproj/project.xcworkspace/xcuserdata/
 DeckLinkSDK/*
 !DeckLinkSDK/README.md
 build-release/
+build-appstore/
 dist/
 # Licences are per Mac and personal – never in the repository.
 *.dcrlicense

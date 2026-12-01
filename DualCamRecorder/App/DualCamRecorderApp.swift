@@ -331,7 +331,7 @@ final class AppModel: ObservableObject {
         }
         let slate = recorder.recordingSlate ?? settings.slate
         let status: [String: Any] = [
-            "project": projects.current?.project.name ?? "DualCamRecorder",
+            "project": projects.current?.project.name ?? "Benjoni Video Assist",
             "recording": recorder.isRecording,
             "rehearsal": recorder.isRehearsal,
             "elapsed": DisplayFormat.duration(recorder.elapsed),
@@ -400,7 +400,7 @@ struct DualCamRecorderApp: App {
     @StateObject private var model = AppModel()
 
     var body: some Scene {
-        WindowGroup("DualCamRecorder") {
+        WindowGroup("Benjoni Video Assist") {
             // GeometryReader: the window's minimum size is just the frame below. Without it SwiftUI measures the
             // whole window content on every change (timecode, meters, stats …) – up to 40 % of the main thread,
             // which made the live pictures stutter.
@@ -435,7 +435,7 @@ struct DualCamRecorderApp: App {
         }
         .windowResizability(.contentSize)
 
-        Window("DualCamRecorder Help", id: "help") {
+        Window("Benjoni Video Assist Help", id: "help") {
             HelpView()
                 .preferredColorScheme(.dark)
         }
@@ -477,7 +477,7 @@ struct ContentView: View {
                     .modifier(HiddenToolbarTitle())
             } else {
                 WelcomeView(model: model, projects: projects, settings: settings)
-                    .navigationTitle("DualCamRecorder")
+                    .navigationTitle("Benjoni Video Assist")
             }
         }
         .onAppear { applyActivity() }
@@ -495,6 +495,8 @@ struct ContentView: View {
             tab = 0
             screensOnly = false
         }
+        // REC after the trial without a license: the License window opens.
+        .onReceive(NotificationCenter.default.publisher(for: License.neededNotification)) { _ in openWindow(id: "license") }
         // No valid license, or only a few days left: the License window opens at launch.
         .onAppear {
             let license = License.shared
@@ -507,6 +509,9 @@ struct ContentView: View {
         .task { await openTourProjectIfRequested() }
         .task { await runDiskTestIfRequested() }
         .task { await runTriggerTestIfRequested() }
+        .task { await runTrialTestIfRequested() }
+        .task { await runSandboxTestIfRequested() }
+        .task { await runStoreShotsIfRequested() }
         .task { await runLiveEditTestIfRequested() }
         .task { await runPlaybackLiveEditTestIfRequested() }
         .task { await runEditSpaceTestIfRequested() }
@@ -594,7 +599,7 @@ struct ContentView: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)   // same corners on Record and Playback
                 .overlay(alignment: .bottomTrailing) {
-                    Text("DualCamRecorder")
+                    Text("Benjoni Video Assist")
                         .font(.callout.weight(.semibold))
                         .foregroundStyle(.secondary)
                         .padding(12)
@@ -1016,6 +1021,155 @@ extension ContentView {
             try? await Task.sleep(nanoseconds: 50_000_000)
         }
         try? lines.joined(separator: "\n").write(to: URL(fileURLWithPath: dir).appendingPathComponent("playback_end.txt"), atomically: true, encoding: .utf8)
+        exit(0)
+    }
+
+    /// Debug only: `-trialTestDir <folder> -trialTestProject <name>` (with `-requireLicense YES -trialStart …`)
+    /// opens the project, presses REC once and writes whether it recorded, the message and the licence state.
+    @MainActor
+    func runTrialTestIfRequested() async {
+        let args = UserDefaults.standard
+        guard let dir = args.string(forKey: "trialTestDir"), let name = args.string(forKey: "trialTestProject") else { return }
+        let out = URL(fileURLWithPath: dir)
+        try? await Task.sleep(nanoseconds: 2_000_000_000)
+        guard let entry = projects.projects.first(where: { $0.project.name == name }) else { exit(2) }
+        model.open(entry)
+        try? await Task.sleep(nanoseconds: 3_000_000_000)
+        let recorder = model.recorder
+        let license = License.shared
+        recorder.startRecording()
+        try? await Task.sleep(nanoseconds: 2_500_000_000)
+        var log = ["trial start: \(license.trialStart)", "trial days left: \(license.trialDaysLeft.map(String.init) ?? "over")",
+                   "state: \(license.state)", "blocked: \(license.recordingBlocked)",
+                   "recording: \(recorder.isRecording)", "message: \(recorder.errorMessage ?? "")",
+                   "license window: \(NSApp.windows.contains { $0.title == "License" && $0.isVisible })"]
+        saveWindowPicture(to: out.appendingPathComponent("trial_record.png"))
+        if let window = NSApp.windows.first(where: { $0.title == "License" && $0.isVisible }), let view = window.contentView?.superview,
+           let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
+            view.cacheDisplay(in: view.bounds, to: rep)
+            try? rep.representation(using: .png, properties: [:])?.write(to: out.appendingPathComponent("trial_license.png"))
+        }
+        if recorder.isRecording {
+            recorder.stopRecording()
+            try? await Task.sleep(nanoseconds: 3_000_000_000)
+        }
+        log.append("done")
+        try? log.joined(separator: "\n").write(to: out.appendingPathComponent("trial.log"), atomically: true, encoding: .utf8)
+        exit(0)
+    }
+
+    /// Debug only: `-storeShotsDir <folder>` makes the App Store screenshots: a project with simulated cameras and a
+    /// filled-in slate, a few takes, then the window at 1440 × 900 (2880 × 1800 on Retina) on every tab; quits.
+    @MainActor
+    func runStoreShotsIfRequested() async {
+        guard let dir = UserDefaults.standard.string(forKey: "storeShotsDir") else { return }
+        let out = URL(fileURLWithPath: dir)
+        func sleep(_ s: Double) async { try? await Task.sleep(nanoseconds: UInt64(s * 1_000_000_000)) }
+        // The pictures are taken from outside with screencapture -l (video layers too): the app writes
+        // `ready_<name>` with its window number and waits for `shot_<name>`.
+        func shot(_ name: String) async {
+            let number = NSApp.windows.first(where: { $0.isVisible && $0.contentView != nil })?.windowNumber ?? 0
+            try? "\(number)".write(to: out.appendingPathComponent("ready_\(name)"), atomically: true, encoding: .utf8)
+            for _ in 0..<300 where !FileManager.default.fileExists(atPath: out.appendingPathComponent("shot_\(name)").path) {
+                await sleep(0.1)
+            }
+        }
+        await sleep(2)
+        settings.deviceA = AppSettings.simulatedDeviceID
+        settings.deviceB = AppSettings.simulatedDeviceID
+        settings.cameraTrigger = .off
+        settings.showCameraSetup = UserDefaults.standard.object(forKey: "storeShotsCameraSetup") as? Bool ?? true
+        guard let entry = try? projects.create(name: "Night Ferry", director: "Jan Novak", dop: "Peter B", notes: "",
+                                               location: URL(fileURLWithPath: UserDefaults.standard.string(forKey: "storeShotsProjectDir") ?? dir))
+        else { exit(2) }
+        model.open(entry)
+        await sleep(3)
+        var slate = settings.slate
+        slate.production = "Night Ferry"; slate.shootingDay = "23"; slate.director = "Jan Novak"
+        slate.cameraOperator = "Peter B"; slate.scene = "12B"; slate.shot = "3A"
+        slate.location = .interior; slate.timeOfDay = .day
+        slate.cardA = "A033"; slate.cardB = "B098"
+        slate.setupA.lens = "Cooke 32mm"; slate.setupA.stop = "T4"; slate.setupA.focus = "3 m"
+        slate.setupA.height = "1.5 m"; slate.setupA.tilt = "-5°"; slate.setupA.filter = "ND 0.6"
+        slate.setupA.iso = "800"; slate.setupA.shutter = "180°"; slate.setupA.whiteBalance = "5600K"
+        slate.setupB = slate.setupA
+        slate.setupB.lens = "Zeiss 85mm"; slate.setupB.stop = "T2"; slate.setupB.focus = "3.2 m"
+        slate.setupB.height = "1.40 m"; slate.setupB.tilt = "+10°"
+        settings.slate = slate
+        settings.infoA = "Operator: Jana Nová · Focus: Petr K"
+        settings.infoB = "Operator: Tomas R · Focus: Eva M"
+        if let window = NSApp.windows.first(where: { $0.isVisible && $0.contentView != nil }) {
+            // -storeShotsSize 1194x746: a smaller window when the screen is smaller (scaled up afterwards).
+            let size = (UserDefaults.standard.string(forKey: "storeShotsSize") ?? "1440x900").split(separator: "x").compactMap { Double($0) }
+            let frame = NSRect(x: 0, y: (window.screen?.visibleFrame.minY ?? 0), width: size.first ?? 1440, height: size.last ?? 900)
+            window.setFrame(frame, display: true)
+        }
+        tab = 0
+        // Three takes; the second one is the good take.
+        for take in 0..<3 {
+            model.recorder.startRecording()
+            await sleep(1.5); model.recorder.markIn()
+            await sleep(2.0); model.recorder.markOut()
+            await sleep(1.0)
+            if take == 1 { settings.slate.good = true }
+            model.recorder.stopRecording()
+            for _ in 0..<100 where model.recorder.isRecording { await sleep(0.1) }
+            await sleep(1.5)
+        }
+        // Record: a take rolling, IN marked.
+        model.recorder.startRecording()
+        await sleep(1.5); model.recorder.markIn()
+        await sleep(1.5)
+        await shot("1_record")
+        model.recorder.stopRecording()
+        for _ in 0..<100 where model.recorder.isRecording { await sleep(0.1) }
+        await sleep(2)
+        model.library.refresh(); await sleep(1.5)
+        for (index, name) in [(1, "2_playback"), (2, "3_edit"), (3, "4_overlay")] {
+            tab = index
+            await sleep(3)
+            await shot(name)
+        }
+        exit(0)
+    }
+
+    /// Debug only: `-sandboxTestDir <folder>` (an App Store build: APPSTORE + App Sandbox) writes what the sandbox
+    /// allows – DeckLink driver, folders, the App Store product – and a picture of the License window.
+    @MainActor
+    func runSandboxTestIfRequested() async {
+        guard let dir = UserDefaults.standard.string(forKey: "sandboxTestDir") else { return }
+        let out = URL(fileURLWithPath: dir)
+        try? await Task.sleep(nanoseconds: 3_000_000_000)
+        NotificationCenter.default.post(name: License.neededNotification, object: nil)
+        try? await Task.sleep(nanoseconds: 4_000_000_000)
+        let fm = FileManager.default
+        func writable(_ folder: URL) -> Bool {
+            let probe = folder.appendingPathComponent(".dcr-sandbox-probe")
+            guard (try? Data("x".utf8).write(to: probe)) != nil else { return false }
+            try? fm.removeItem(at: probe)
+            return true
+        }
+        let documents = URL(fileURLWithPath: NSHomeDirectory()).path.contains("/Containers/")
+            ? FolderAccess.moviesFolder.deletingLastPathComponent().appendingPathComponent("Documents")
+            : fm.homeDirectoryForCurrentUser.appendingPathComponent("Documents")
+        var log = ["sandboxed: \(FolderAccess.isSandboxed)",
+                   "home: \(NSHomeDirectory())",
+                   "movies: \(FolderAccess.moviesFolder.path) writable \(writable(FolderAccess.moviesFolder))",
+                   "documents: \(documents.path) writable \(writable(documents))",
+                   "projects root: \(projects.rootURL.path) projects \(projects.projects.count)",
+                   "decklink driver: \(DLDeviceBrowser.isDriverInstalled) \(DLDeviceBrowser.driverVersion ?? "-")",
+                   "license: \(License.shared.state) store \(License.shared.viaAppStore)"]
+        #if APPSTORE
+        log.append("store product: \(StorePurchase.shared.product.map { "\($0.id) \($0.displayPrice)" } ?? "none")")
+        log.append("store message: \(StorePurchase.shared.message ?? "")")
+        #endif
+        if let window = NSApp.windows.first(where: { $0.title == "License" && $0.isVisible }), let view = window.contentView?.superview,
+           let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
+            view.cacheDisplay(in: view.bounds, to: rep)
+            try? rep.representation(using: .png, properties: [:])?.write(to: out.appendingPathComponent("sandbox_license.png"))
+        }
+        log.append("done")
+        try? log.joined(separator: "\n").write(to: out.appendingPathComponent("sandbox.log"), atomically: true, encoding: .utf8)
         exit(0)
     }
 
@@ -1524,7 +1678,7 @@ private struct HelpMenuButton: View {
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
-        Button("DualCamRecorder Help") { openWindow(id: "help") }
+        Button("Benjoni Video Assist Help") { openWindow(id: "help") }
             .keyboardShortcut("?", modifiers: [.command])
     }
 }
