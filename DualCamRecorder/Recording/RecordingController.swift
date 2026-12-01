@@ -679,10 +679,10 @@ final class RecordingController: NSObject, ObservableObject, DLDeviceBrowserDele
         return (url.standardizedFileURL, values.volumeName ?? url.lastPathComponent)
     }
 
-    /// `~/Movies/DualCamRecorder Rescue/<project folder>` – for the slate of a take whose disk went away.
+    /// `~/Movies/Benjoni Video Assist Rescue/<project folder>` – for the slate of a take whose disk went away.
     private static func rescueFolder(for folder: URL?) -> URL? {
         guard let folder else { return nil }
-        return FolderAccess.moviesFolder.appendingPathComponent("DualCamRecorder Rescue", isDirectory: true)
+        return AppFolders.rescue
             .appendingPathComponent(folder.lastPathComponent, isDirectory: true)
     }
 

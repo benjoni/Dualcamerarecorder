@@ -1068,6 +1068,7 @@ extension ContentView {
         // The pictures are taken from outside with screencapture -l (video layers too): the app writes
         // `ready_<name>` with its window number and waits for `shot_<name>`.
         func shot(_ name: String) async {
+            if UserDefaults.standard.bool(forKey: "storeShotsFullScreen") { NSApp.activate(ignoringOtherApps: true); await sleep(1) }
             let number = NSApp.windows.first(where: { $0.isVisible && $0.contentView != nil })?.windowNumber ?? 0
             try? "\(number)".write(to: out.appendingPathComponent("ready_\(name)"), atomically: true, encoding: .utf8)
             for _ in 0..<300 where !FileManager.default.fileExists(atPath: out.appendingPathComponent("shot_\(name)").path) {
@@ -1078,7 +1079,7 @@ extension ContentView {
         settings.deviceA = AppSettings.simulatedDeviceID
         settings.deviceB = AppSettings.simulatedDeviceID
         settings.cameraTrigger = .off
-        settings.showCameraSetup = UserDefaults.standard.object(forKey: "storeShotsCameraSetup") as? Bool ?? true
+        settings.showCameraSetup = UserDefaults.standard.object(forKey: "storeShotsCameraSetup") == nil || UserDefaults.standard.bool(forKey: "storeShotsCameraSetup")
         guard let entry = try? projects.create(name: "Night Ferry", director: "Jan Novak", dop: "Peter B", notes: "",
                                                location: URL(fileURLWithPath: UserDefaults.standard.string(forKey: "storeShotsProjectDir") ?? dir))
         else { exit(2) }
@@ -1098,7 +1099,21 @@ extension ContentView {
         settings.slate = slate
         settings.infoA = "Operator: Jana Nová · Focus: Petr K"
         settings.infoB = "Operator: Tomas R · Focus: Eva M"
-        if let window = NSApp.windows.first(where: { $0.isVisible && $0.contentView != nil }) {
+        if UserDefaults.standard.bool(forKey: "storeShotsFullScreen"),
+           let window = NSApp.windows.first(where: { $0.isVisible && $0.contentView != nil }) {
+            // -storeShotsFullScreen YES: the window in full screen (the picture is cropped to 16:10 afterwards).
+            NSApp.activate(ignoringOtherApps: true)
+            window.makeKeyAndOrderFront(nil)
+            await sleep(1)
+            if !window.styleMask.contains(.fullScreen) { window.toggleFullScreen(nil) }
+            await sleep(2)
+            // The pointer away from the top edge, so the toolbar does not slide down over the tabs.
+            if let screen = window.screen {
+                CGWarpMouseCursorPosition(CGPoint(x: screen.frame.midX, y: screen.frame.height * 0.75))
+            }
+            await sleep(2)
+
+        } else if let window = NSApp.windows.first(where: { $0.isVisible && $0.contentView != nil }) {
             // -storeShotsSize 1194x746: a smaller window when the screen is smaller (scaled up afterwards).
             let size = (UserDefaults.standard.string(forKey: "storeShotsSize") ?? "1440x900").split(separator: "x").compactMap { Double($0) }
             let frame = NSRect(x: 0, y: (window.screen?.visibleFrame.minY ?? 0), width: size.first ?? 1440, height: size.last ?? 900)
@@ -1128,6 +1143,24 @@ extension ContentView {
         for (index, name) in [(1, "2_playback"), (2, "3_edit"), (3, "4_overlay")] {
             tab = index
             await sleep(3)
+            if index == 2 {
+                // Edit: the takes' IN → OUT pieces on the timeline, cutting between camera A and B.
+                for (index, take) in model.library.takes.sorted(by: { $0.number < $1.number }).enumerated() {
+                    let role: CameraRole = index % 2 == 0 ? .a : .b
+                    guard let file = role == .a ? take.camA : take.camB,
+                          let length = try? await AVURLAsset(url: file).load(.duration).seconds, length > 0 else { continue }
+                    let marks = take.marks ?? TakeMarks()
+                    for span in (marks.isEmpty ? [0...length] : marks.spans(duration: length)) {
+                        model.timeline.append(TimelineSegment(take: take.number, camera: role,
+                                                              fileA: take.camA?.lastPathComponent, fileB: take.camB?.lastPathComponent,
+                                                              inPoint: span.lowerBound, outPoint: min(span.upperBound, length), clipDuration: length,
+                                                              label: [take.name, take.slate?.shortLabel].compactMap { $0 }.joined(separator: " · ")))
+                    }
+                }
+                try? "takes \(model.library.takes.count) pieces \(model.timeline.segments.count)"
+                    .write(to: out.appendingPathComponent("edit.log"), atomically: true, encoding: .utf8)
+                await sleep(2)
+            }
             await shot(name)
         }
         exit(0)

@@ -2,11 +2,14 @@
 
 > **Názov pre používateľov: „Benjoni Video Assist“** (od 2026-12-01; App Store, menu, okná, vodotlač, web).
 > Interne ostáva „DualCamRecorder“: projekt, modul (`PRODUCT_MODULE_NAME`), bundle ID `sk.dualcam.DualCamRecorder`,
-> priečinky `~/Movies/DualCamRecorder`, `Application Support/DualCamRecorder` (licencia, LUTy), soľ Mac ID
-> a formát licencie – aby existujúci zákazníci nič nestratili. Appka sa volá `Benjoni Video Assist.app`.
+> soľ Mac ID a formát licencie (`.dcrlicense`) – zmena by zneplatnila vydané licencie. Appka sa volá `Benjoni Video Assist.app`.
+> Priečinky appky (od buildu 20): `~/Movies/Benjoni Video Assist`, `… Rescue` a `Application Support/Benjoni Video Assist`
+> (licencia, LUTy; starý `Application Support/DualCamRecorder` sa pri prvom spustení raz presunie – `AppFolders`).
 > **Web: https://videoassist.benjoni.com** (od 2026-12-01). Na serveri je `benjoni.com/sub/videoassist` symlink na
 > `sub/dualrecorder` (jedny súbory aj dáta). Koreňový `.htaccess` presmeruje dualrecorder.benjoni.com na novú adresu,
 > okrem `version.json` (staré appky) a `buy/webhook.php` (Stripe webhook ostáva na starej adrese). SFTP účet aj priečinok sa nemenili.
+> **Mac App Store:** 1.0 (20) + IAP „Lifetime License“ odoslané na review 2026-12-01 (Waiting for Review). Appka Free,
+> IAP 249,99 €, 174 krajín bez pevninskej Číny. Screenshoty: debug hook `-storeShotsDir … -storeShotsFullScreen YES`.
 
 Natívna macOS appka (Swift / SwiftUI + Obj-C++ most na Blackmagic DeckLink SDK): nahrávanie dvoch SDI
 kamier, prehrávanie, strih, reporty, živý náhľad na telefónoch. Podrobný popis funkcií je v `README.md`.

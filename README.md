@@ -2,8 +2,9 @@
 
 > **Názov pre používateľov: „Benjoni Video Assist“** (od 2026-12-01; App Store, menu, okná, vodotlač, web).
 > Interne ostáva „DualCamRecorder“: projekt, modul (`PRODUCT_MODULE_NAME`), bundle ID `sk.dualcam.DualCamRecorder`,
-> priečinky `~/Movies/DualCamRecorder`, `Application Support/DualCamRecorder` (licencia, LUTy), soľ Mac ID
-> a formát licencie – aby existujúci zákazníci nič nestratili. Appka sa volá `Benjoni Video Assist.app`.
+> soľ Mac ID a formát licencie (`.dcrlicense`) – zmena by zneplatnila vydané licencie. Appka sa volá `Benjoni Video Assist.app`.
+> Priečinky appky (od buildu 20): `~/Movies/Benjoni Video Assist`, `… Rescue` a `Application Support/Benjoni Video Assist`
+> (licencia, LUTy; starý `Application Support/DualCamRecorder` sa pri prvom spustení raz presunie – `AppFolders`).
 
 Natívna macOS aplikácia (Swift / SwiftUI + Objective-C++ most na Blackmagic DeckLink SDK) na
 **súčasné nahrávanie dvoch SDI kamier** cez dve Blackmagic UltraStudio Recorder 3G do ProRes 422
@@ -101,7 +102,7 @@ Rozhranie aplikácie je **v angličtine** (Record / Playback / Slate …); tento
 - Ak sa disk, na ktorý sa nahráva, počas záberu odpojí (vytiahnutý kábel, Eject), záber sa **okamžite
   zastaví** a cez celé okno sa ukáže veľké červené **Recording disk disconnected** (so zvukom).
   Súbory sa zapisujú po 2 s fragmentoch – čo sa dostalo na disk, sa dá prehrať. Slate a IN/OUT sa
-  uložia do `~/Movies/DualCamRecorder Rescue/<projekt>/` (treba ich prekopírovať k súborom).
+  uložia do `~/Movies/Benjoni Video Assist Rescue/<projekt>/` (treba ich prekopírovať k súborom).
 - Keď disk nestíha (snímky čakajú na zápis alebo sa zahadzujú), pod obrazmi sa ukáže oranžové
   **Disk too slow – CamA lost N frames**; po STOP ostane ako „Last take: …“ do ďalšieho REC (✕ ho skryje).
 - Overené na obraze disku (`hdiutil detach -force` počas záberu) a s umelo spomaleným zápisom

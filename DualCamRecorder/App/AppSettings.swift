@@ -87,7 +87,7 @@ final class AppSettings: ObservableObject {
 
     init() {
         FolderAccess.restore()
-        let defaultFolder = FolderAccess.moviesFolder.appendingPathComponent("DualCamRecorder").path
+        let defaultFolder = AppFolders.movies.path
 
         recordFolderPath = defaults.string(forKey: "recordFolderPath") ?? defaultFolder
         projectsRootPath = defaults.string(forKey: "projectsRootPath") ?? defaultFolder

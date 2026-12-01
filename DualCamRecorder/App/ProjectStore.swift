@@ -447,6 +447,30 @@ final class ProjectStore: ObservableObject {
 /// App Store version (App Sandbox): the app may only use folders the user chose in an Open panel, and ~/Movies.
 /// Every chosen folder is remembered as a security-scoped bookmark and opened again at launch and whenever a disk
 /// is connected (backup disk, recording disk). Outside the sandbox (website version) this does nothing.
+/// The app's own folders, named after the app (until 1.0 build 19 they were called "DualCamRecorder").
+enum AppFolders {
+    static let name = "Benjoni Video Assist"
+
+    /// Default place for projects and recordings: ~/Movies/Benjoni Video Assist.
+    static var movies: URL { FolderAccess.moviesFolder.appendingPathComponent(name, isDirectory: true) }
+
+    /// ~/Movies/Benjoni Video Assist Rescue – slates of takes whose disk went away.
+    static var rescue: URL { FolderAccess.moviesFolder.appendingPathComponent("\(name) Rescue", isDirectory: true) }
+
+    /// Application Support/Benjoni Video Assist (licence, LUTs). The old "DualCamRecorder" folder is moved here once.
+    static let support: URL = {
+        let fm = FileManager.default
+        let base = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+            ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Application Support")
+        let folder = base.appendingPathComponent(name, isDirectory: true)
+        let old = base.appendingPathComponent("DualCamRecorder", isDirectory: true)
+        if !fm.fileExists(atPath: folder.path), fm.fileExists(atPath: old.path) {
+            try? fm.moveItem(at: old, to: folder)
+        }
+        return folder
+    }()
+}
+
 enum FolderAccess {
     static let isSandboxed = ProcessInfo.processInfo.environment["APP_SANDBOX_CONTAINER_ID"] != nil
     private static let key = "folderBookmarks"

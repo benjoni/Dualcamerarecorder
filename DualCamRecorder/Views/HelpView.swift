@@ -116,7 +116,7 @@ struct HelpView: View {
 
                 section("Recording disk") {
                     sign(Label("Recording disk disconnected", systemImage: "externaldrive.badge.xmark").foregroundStyle(.red).fontWeight(.bold),
-                         "The disk was pulled out or ejected during a take: the take stops at once. What reached the disk plays (up to about 2 s before); slate and IN/OUT are saved in Movies › DualCamRecorder Rescue – copy them to the clips")
+                         "The disk was pulled out or ejected during a take: the take stops at once. What reached the disk plays (up to about 2 s before); slate and IN/OUT are saved in Movies › Benjoni Video Assist Rescue – copy them to the clips")
                     sign(Label("Disk too slow", systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange).fontWeight(.bold),
                          "Under the pictures: the disk cannot save the frames in time (frames are lost). After STOP it stays as “Last take: …” until the next REC. Use a faster disk (SSD), ProRes 422 LT or H.265")
                 }

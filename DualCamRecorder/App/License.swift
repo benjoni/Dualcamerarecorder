@@ -58,9 +58,7 @@ final class License: ObservableObject {
     /// `file`: where the licence is installed (another place only for tests).
     init(file: URL? = nil) {
         machineID = Self.machineID()
-        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
-            ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Application Support")
-        var installed = support.appendingPathComponent("DualCamRecorder/License.dcrlicense")
+        var installed = AppFolders.support.appendingPathComponent("License.dcrlicense")
         #if DEBUG
         // Tests: -licenseFile <path> instead of the installed licence of this Mac.
         if let path = UserDefaults.standard.string(forKey: "licenseFile") { installed = URL(fileURLWithPath: path) }

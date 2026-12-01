@@ -189,7 +189,7 @@ final class LUTRender {
     }
 }
 
-/// Imported LUTs: copies of the .cube files in Application Support/DualCamRecorder/LUTs,
+/// Imported LUTs: copies of the .cube files in Application Support/Benjoni Video Assist/LUTs,
 /// picked per camera in the LUT button above each picture.
 final class LUTLibrary: ObservableObject {
     static let shared = LUTLibrary()
@@ -204,9 +204,7 @@ final class LUTLibrary: ObservableObject {
     private let loadQueue = DispatchQueue(label: "lut-load", qos: .userInitiated)
 
     init() {
-        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
-            ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Application Support")
-        folder = support.appendingPathComponent("DualCamRecorder/LUTs", isDirectory: true)
+        folder = AppFolders.support.appendingPathComponent("LUTs", isDirectory: true)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         refresh()
     }
