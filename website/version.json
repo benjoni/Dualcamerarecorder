@@ -1,10 +1,11 @@
 {
   "version": "1.0",
-  "build": 16,
-  "url": "https://videoassist.benjoni.com/download/DualCamRecorder-1.0-16.zip",
+  "build": 20,
+  "url": "https://videoassist.benjoni.com/download/BenjoniVideoAssist-1.0-20.zip",
   "notes": [
-    "Without a license, recording works for 30 days with the logo in the picture – then recording needs a license",
-    "Error messages under the Record controls no longer overlap the corner labels"
+    "New name: Benjoni Video Assist – your projects, settings and license stay as they are",
+    "New website: videoassist.benjoni.com",
+    "New projects go to Movies › Benjoni Video Assist by default"
   ],
-  "date": "2026-11-30"
+  "date": "2026-12-01"
 }

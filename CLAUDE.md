@@ -10,6 +10,8 @@
 > okrem `version.json` (staré appky) a `buy/webhook.php` (Stripe webhook ostáva na starej adrese). SFTP účet aj priečinok sa nemenili.
 > **Mac App Store:** 1.0 (20) + IAP „Lifetime License“ odoslané na review 2026-12-01 (Waiting for Review). Appka Free,
 > IAP 249,99 €, 174 krajín bez pevninskej Číny. Screenshoty: debug hook `-storeShotsDir … -storeShotsFullScreen YES`.
+> App Store Small Business Program (15 %): prihláška odoslaná 2026-12-01, Apple pošle e-mail. Po schválení appky pridať na web
+> odznak „Download on the Mac App Store“ so sledovateľným odkazom (App Store Connect → Analytics → campaign link).
 
 Natívna macOS appka (Swift / SwiftUI + Obj-C++ most na Blackmagic DeckLink SDK): nahrávanie dvoch SDI
 kamier, prehrávanie, strih, reporty, živý náhľad na telefónoch. Podrobný popis funkcií je v `README.md`.

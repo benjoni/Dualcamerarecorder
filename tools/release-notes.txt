@@ -1,3 +1,4 @@
 # What is new in the next release – one line each (lines starting with # are left out).
-Without a license, recording works for 30 days with the logo in the picture – then recording needs a license
-Error messages under the Record controls no longer overlap the corner labels
+New name: Benjoni Video Assist – your projects, settings and license stay as they are
+New website: videoassist.benjoni.com
+New projects go to Movies › Benjoni Video Assist by default
