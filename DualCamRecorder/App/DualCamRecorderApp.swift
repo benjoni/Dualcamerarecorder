@@ -1068,7 +1068,9 @@ extension ContentView {
         // The pictures are taken from outside with screencapture -l (video layers too): the app writes
         // `ready_<name>` with its window number and waits for `shot_<name>`.
         func shot(_ name: String) async {
-            if UserDefaults.standard.bool(forKey: "storeShotsFullScreen") { NSApp.activate(ignoringOtherApps: true); await sleep(1) }
+            NSApp.activate(ignoringOtherApps: true)
+            NSApp.windows.first(where: { $0.isVisible && $0.contentView != nil })?.orderFrontRegardless()
+            await sleep(1)
             let number = NSApp.windows.first(where: { $0.isVisible && $0.contentView != nil })?.windowNumber ?? 0
             try? "\(number)".write(to: out.appendingPathComponent("ready_\(name)"), atomically: true, encoding: .utf8)
             for _ in 0..<300 where !FileManager.default.fileExists(atPath: out.appendingPathComponent("shot_\(name)").path) {
@@ -1114,14 +1116,17 @@ extension ContentView {
             await sleep(2)
 
         } else if let window = NSApp.windows.first(where: { $0.isVisible && $0.contentView != nil }) {
+            // macOS may reopen the window in full screen (an earlier full-screen run): back to a window first.
+            if window.styleMask.contains(.fullScreen) { window.toggleFullScreen(nil); await sleep(2) }
             // -storeShotsSize 1194x746: a smaller window when the screen is smaller (scaled up afterwards).
             let size = (UserDefaults.standard.string(forKey: "storeShotsSize") ?? "1440x900").split(separator: "x").compactMap { Double($0) }
             let frame = NSRect(x: 0, y: (window.screen?.visibleFrame.minY ?? 0), width: size.first ?? 1440, height: size.last ?? 900)
             window.setFrame(frame, display: true)
         }
         tab = 0
-        // Three takes; the second one is the good take.
-        for take in 0..<3 {
+        // Three takes (-storeShotsTakes N for more); the second one is the good take.
+        let takes = max(1, UserDefaults.standard.object(forKey: "storeShotsTakes") == nil ? 3 : UserDefaults.standard.integer(forKey: "storeShotsTakes"))
+        for take in 0..<takes {
             model.recorder.startRecording()
             await sleep(1.5); model.recorder.markIn()
             await sleep(2.0); model.recorder.markOut()
