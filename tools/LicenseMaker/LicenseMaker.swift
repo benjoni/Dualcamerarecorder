@@ -1,4 +1,4 @@
-// DCR License Maker – a small Mac app that makes DualCamRecorder licences (same format as
+// BVA License Maker – a small Mac app that makes Benjoni Video Assist licences (same format as
 // tools/make_license.swift and website/buy/lib.php). Build: tools/LicenseMaker/build.sh
 //
 // The signing key is read from ~/Library/Application Support/DualCamRecorder License Key/private.key and is
@@ -68,7 +68,7 @@ struct Made { let file: URL; let text: String; let summary: String }
 @main
 struct LicenseMakerApp: App {
     var body: some Scene {
-        WindowGroup("DCR License Maker") { MakerView().frame(width: 520) }
+        WindowGroup("BVA License Maker") { MakerView().frame(width: 520) }
             .windowResizability(.contentSize)
     }
 }
@@ -110,7 +110,7 @@ struct MakerView: View {
                         .help("Finds the Mac ID in the copied text, e.g. a whole e-mail")
                 }
                 if !macID.isEmpty && !idOK {
-                    Text("16 characters from the app (DualCamRecorder → License…)").font(.caption).foregroundStyle(.red)
+                    Text("16 characters from the app (Benjoni Video Assist → License…)").font(.caption).foregroundStyle(.red)
                 }
                 TextField("Name", text: $name, prompt: Text("Shown in the app"))
                 TextField("E-mail", text: $email, prompt: Text("Optional – for the Mail button"))
@@ -211,10 +211,10 @@ struct MakerView: View {
             let text = "DCR1.\(base64url(json)).\(base64url(try key.signature(for: json)))\n"
             let safe = trimmed.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")
             let desktop = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Desktop")
-            var file = desktop.appendingPathComponent("DualCamRecorder License – \(safe).dcrlicense")
+            var file = desktop.appendingPathComponent("Benjoni Video Assist License – \(safe).dcrlicense")
             var n = 2
             while FileManager.default.fileExists(atPath: file.path) {
-                file = desktop.appendingPathComponent("DualCamRecorder License – \(safe) \(n).dcrlicense"); n += 1
+                file = desktop.appendingPathComponent("Benjoni Video Assist License – \(safe) \(n).dcrlicense"); n += 1
             }
             try text.write(to: file, atomically: true, encoding: .utf8)
             let until = expires.formatted(date: .abbreviated, time: .omitted)
@@ -237,11 +237,11 @@ struct MakerView: View {
     private func mail(_ made: Made) {
         guard let service = NSSharingService(named: .composeEmail) else { problem = "Mail is not available."; return }
         if !email.isEmpty { service.recipients = [email] }
-        service.subject = "Your DualCamRecorder licence"
+        service.subject = "Your Benjoni Video Assist licence"
         let body = """
         Hello \(name.trimmingCharacters(in: .whitespaces)),
 
-        your DualCamRecorder licence is attached. In DualCamRecorder choose DualCamRecorder → License… → \
+        your Benjoni Video Assist licence is attached. In Benjoni Video Assist choose Benjoni Video Assist → License… → \
         Import License… and pick the file (or drop it on that window). It is valid on this Mac until \(expires.formatted(date: .long, time: .omitted)).
 
         Benjoni · support@benjoni.com

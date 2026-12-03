@@ -1,4 +1,4 @@
-// Draws the icon of DCR License Maker (icon_1024.png): the dark DualCamRecorder tile with a licence card
+// Draws the icon of BVA License Maker (icon_1024.png): the dark DualCamRecorder tile with a licence card
 // (two colour-bar monitors) and a red seal. Used by build.sh to make AppIcon.icns.
 import AppKit
 

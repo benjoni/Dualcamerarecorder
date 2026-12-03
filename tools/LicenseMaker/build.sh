@@ -1,9 +1,9 @@
 #!/bin/sh
-# Builds "DCR License Maker.app" into ~/Applications and puts an alias on the Desktop.
+# Builds "BVA License Maker.app" into ~/Applications and puts an alias on the Desktop.
 set -e
 cd "$(dirname "$0")"
-APP="$HOME/Applications/DCR License Maker.app"
-TMP="$(mktemp -d)/DCR License Maker.app"
+APP="$HOME/Applications/BVA License Maker.app"
+TMP="$(mktemp -d)/BVA License Maker.app"
 mkdir -p "$TMP/Contents/MacOS" "$TMP/Contents/Resources"
 ICONSET="$(dirname "$TMP")/AppIcon.iconset"
 mkdir -p "$ICONSET"
@@ -21,8 +21,8 @@ cat > "$TMP/Contents/Info.plist" <<PLIST
 <plist version="1.0"><dict>
 <key>CFBundleExecutable</key><string>LicenseMaker</string>
 <key>CFBundleIconFile</key><string>AppIcon</string>
-<key>CFBundleIdentifier</key><string>com.benjoni.dcr-license-maker</string>
-<key>CFBundleName</key><string>DCR License Maker</string>
+<key>CFBundleIdentifier</key><string>com.benjoni.bva-license-maker</string>
+<key>CFBundleName</key><string>BVA License Maker</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>1.0</string>
 <key>CFBundleVersion</key><string>1</string>
@@ -32,10 +32,10 @@ cat > "$TMP/Contents/Info.plist" <<PLIST
 PLIST
 codesign --force --sign - "$TMP"
 mkdir -p "$HOME/Applications"
-if [ -e "$APP" ]; then mv "$APP" "$HOME/.Trash/DCR License Maker $(date +%s).app"; fi
+if [ -e "$APP" ]; then mv "$APP" "$HOME/.Trash/BVA License Maker $(date +%s).app"; fi
 mv "$TMP" "$APP"
 osascript -e 'tell application "Finder"' \
-  -e 'if exists alias file "DCR License Maker" of desktop then delete alias file "DCR License Maker" of desktop' \
+  -e 'if exists alias file "BVA License Maker" of desktop then delete alias file "BVA License Maker" of desktop' \
   -e 'set a to make new alias file at desktop to POSIX file "'"$APP"'"' \
-  -e 'set name of a to "DCR License Maker"' -e 'end tell' >/dev/null
+  -e 'set name of a to "BVA License Maker"' -e 'end tell' >/dev/null
 echo "$APP"

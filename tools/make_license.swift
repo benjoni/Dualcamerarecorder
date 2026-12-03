@@ -1,14 +1,14 @@
-// make_license.swift – makes a DualCamRecorder licence for one Mac.
+// make_license.swift – makes a Benjoni Video Assist licence for one Mac.
 //
 // Usage (from the repository root):
 //   swift tools/make_license.swift --name "Jan Novak" --mac ABCD-EFGH-JKMN-PQRS --days 30
-//       → "DualCamRecorder License – Jan Novak.dcrlicense" on the Desktop (send it to the tester)
-//   swift tools/make_license.swift --extends "DualCamRecorder License – Jan Novak.dcrlicense" --days 30
+//       → "Benjoni Video Assist License – Jan Novak.dcrlicense" on the Desktop (send it to the tester)
+//   swift tools/make_license.swift --extends "Benjoni Video Assist License – Jan Novak.dcrlicense" --days 30
 //       → the next period for the same Mac and name: the days are added to the end of that licence (or to now,
 //         when it has already expired), so buying before the end loses nothing
 //   swift tools/make_license.swift --show-public-key
 //
-// The tester's Mac ID is shown in the app (DualCamRecorder → License…). The licence is valid on that Mac only,
+// The tester's Mac ID is shown in the app (Benjoni Video Assist → License…). The licence is valid on that Mac only,
 // for the given number of days from now.
 //
 // Signing key: ~/Library/Application Support/DualCamRecorder License Key/private.key – created on the first run,
@@ -124,7 +124,7 @@ let signature = try key.signature(for: json)
 let licence = "DCR1.\(base64url(json)).\(base64url(signature))\n"
 
 let safeName = trimmedName.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")
-let out = outFolder.appendingPathComponent("DualCamRecorder License – \(safeName).dcrlicense")
+let out = outFolder.appendingPathComponent("Benjoni Video Assist License – \(safeName).dcrlicense")
 do {
     try licence.write(to: out, atomically: true, encoding: .utf8)
 } catch {
