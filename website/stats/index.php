@@ -1,30 +1,22 @@
 <?php
-// Visit statistics for Benjoni – behind a password (stats/password.php on the server, not in git).
-// Chosen period (default last 30 days): views, visitors, where they came from, Buy clicks → payments → purchases.
+// Visit statistics for Benjoni – public, no password.
+// Chosen period (default: since the last reset, or the last 30 days): views, visitors, where they came from, Buy clicks → payments → purchases.
 
 declare(strict_types=1);
 require __DIR__ . '/lib.php';
 require __DIR__ . '/countries.php';
 
-$passwordFile = __DIR__ . '/password.php';
-if (!is_file($passwordFile)) { http_response_code(503); exit('Statistics are not set up (stats/password.php is missing).'); }
-require $passwordFile;   // const STATS_PASSWORD_HASH = '$2y$…';
-
-session_set_cookie_params(['lifetime' => 0, 'path' => '/stats/', 'secure' => true, 'httponly' => true, 'samesite' => 'Strict']);
-session_name('dcrstats');
-session_start();
-if (isset($_GET['logout'])) { $_SESSION = []; session_destroy(); header('Location: ./'); exit; }
-$problem = '';
-if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
-    usleep(400000);   // slows down guessing
-    if (password_verify((string)($_POST['password'] ?? ''), STATS_PASSWORD_HASH)) {
-        session_regenerate_id(true);
-        $_SESSION['ok'] = true;
-        header('Location: ./');
-        exit;
-    }
-    $problem = 'Wrong password.';
+// "Reset" for a new campaign: stores today's date in data/campaign-start.txt. Nothing is deleted –
+// the page simply counts from that day by default; older days stay available through the dates.
+$startFile = stats_dir() . '/campaign-start.txt';
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['action'] ?? '') === 'reset') {
+    file_put_contents($startFile, gmdate('Y-m-d'), LOCK_EX);
+    header('Location: ./');
+    exit;
 }
+$campaignStart = is_file($startFile) ? trim((string)file_get_contents($startFile)) : '';
+if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $campaignStart) !== 1) { $campaignStart = ''; }
+
 function h(string $t): string { return htmlspecialchars($t, ENT_QUOTES, 'UTF-8'); }
 /** Flag + name of a 2-letter country code (already safe HTML). */
 function country_label(string $cc): string {
@@ -62,6 +54,7 @@ input { font: inherit; padding: 10px 12px; border-radius: 8px; border: 1px solid
 button { font: inherit; font-weight: 700; padding: 10px 14px; border-radius: 8px; border: 0; background: var(--tally); color: #fff; cursor: pointer; }
 .err { color: #ffb3ad; }
 form.period { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+form.reset { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: flex-end; margin: -4px 0 12px; font-size: 14px; } form.reset button { padding: 6px 12px; font-size: 14px; background: var(--panel); color: inherit; border: 1px solid var(--line); }
 .chip { text-decoration: none; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); font-size: 14px; }
 .chip:hover { border-color: var(--muted); } .chip.on { background: var(--tally); border-color: var(--tally); color: #fff; }
 .custom { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-left: auto; font-size: 14px; color: var(--muted); }
@@ -70,24 +63,17 @@ form.period { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 </head>
 <body>
 <main>
-<?php if (empty($_SESSION['ok'])): ?>
-  <h1>Visits</h1>
-  <form class="login" method="post">
-    <input type="password" name="password" placeholder="Password" autofocus autocomplete="current-password">
-    <button type="submit">Show statistics</button>
-    <?php if ($problem): ?><span class="err"><?= h($problem) ?></span><?php endif; ?>
-  </form>
-<?php else:
+<?php
     // Period: ?from=YYYY-MM-DD&to=YYYY-MM-DD (UTC days, both included), default the last 30 days.
     $today = gmdate('Y-m-d');
     $valid = fn($v) => is_string($v) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $v) && checkdate((int)substr($v, 5, 2), (int)substr($v, 8, 2), (int)substr($v, 0, 4));
     $ago = fn(int $n) => gmdate('Y-m-d', time() - $n * 86400);
     $to = $valid($_GET['to'] ?? null) ? min($_GET['to'], $today) : $today;
-    $from = $valid($_GET['from'] ?? null) ? $_GET['from'] : gmdate('Y-m-d', strtotime("$to 00:00:00 UTC") - 29 * 86400);
+    $from = $valid($_GET['from'] ?? null) ? $_GET['from'] : ($campaignStart !== '' ? $campaignStart : gmdate('Y-m-d', strtotime("$to 00:00:00 UTC") - 29 * 86400));
     if ($from > $to) { [$from, $to] = [$to, $from]; }
     if ($from < '2025-01-01') { $from = '2025-01-01'; }
     if ((strtotime($to) - strtotime($from)) / 86400 > 730) { $from = gmdate('Y-m-d', strtotime("$to 00:00:00 UTC") - 730 * 86400); }
-    $presets = [
+    $presets = ($campaignStart !== '' ? ['Since reset' => [$campaignStart, $today]] : []) + [
         'Today'      => [$today, $today],
         '7 days'     => [$ago(6), $today],
         '30 days'    => [$ago(29), $today],
@@ -118,8 +104,13 @@ form.period { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 ?>
   <div style="display:flex;justify-content:space-between;align-items:baseline;gap:16px;flex-wrap:wrap">
     <h1>Visits · <?= h($periodLabel) ?></h1>
-    <span class="muted">videoassist.benjoni.com · days in UTC · <a href="?logout">log out</a></span>
+    <span class="muted">videoassist.benjoni.com · days in UTC</span>
   </div>
+  <form class="reset" method="post" onsubmit="return confirm('Start counting from today (new campaign)? Older days are kept and can still be shown with the dates.')">
+    <input type="hidden" name="action" value="reset">
+    <span class="muted"><?= $campaignStart !== '' ? 'Counting since reset on ' . h($fmt($campaignStart)) : 'No reset yet' ?></span>
+    <button type="submit">Reset – new campaign</button>
+  </form>
   <form class="period" method="get">
     <?php foreach ($presets as $label => [$pf, $pt]): ?>
       <a class="chip<?= ($pf === $from && $pt === $to) ? ' on' : '' ?>" href="?from=<?= $pf ?>&amp;to=<?= $pt ?>"><?= h($label) ?></a>
@@ -179,7 +170,6 @@ form.period { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
     </div>
   </div>
   <p class="muted">Counted without cookies: a visitor is recognised only within one day (IP and browser, hashed with a salt that is deleted daily); no IP is stored, only the country looked up from it on this server. Bots and browsers that block scripts are not counted. Countries since 23 Nov 2026 – <a href="https://db-ip.com">IP Geolocation by DB-IP</a>.</p>
-<?php endif; ?>
 </main>
 </body>
 </html>
