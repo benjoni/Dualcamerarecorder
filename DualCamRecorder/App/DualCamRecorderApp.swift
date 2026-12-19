@@ -461,6 +461,7 @@ struct ContentView: View {
     @State private var exportingPDF = false
     @Environment(\.openWindow) private var openWindow
     @State private var tabKeyMonitor: Any?
+    @State private var clickMonitor: Any?
 
     /// Project name in the middle of the toolbar – no glass capsule around it on macOS 26.
     private var projectTitle: some View {
@@ -516,6 +517,8 @@ struct ContentView: View {
         .task { await runPlaybackLiveEditTestIfRequested() }
         .task { await runEditSpaceTestIfRequested() }
         .task { await runShortcutsTestIfRequested() }
+        .task { await runFocusTestIfRequested() }
+        .task { await runLayoutTestIfRequested() }
         .task { await runMarksAudioTestIfRequested() }
         .task { runLicenseImportTestIfRequested() }
         .task { await runPlaybackEndTestIfRequested() }
@@ -525,6 +528,8 @@ struct ContentView: View {
         .onDisappear {
             if let tabKeyMonitor { NSEvent.removeMonitor(tabKeyMonitor) }
             tabKeyMonitor = nil
+            if let clickMonitor { NSEvent.removeMonitor(clickMonitor) }
+            clickMonitor = nil
         }
         // Daily update check; the Update window opens from here (after STOP when recording).
         .modifier(UpdateWindowOpener(recorder: model.recorder))
@@ -704,10 +709,26 @@ struct ContentView: View {
     /// elsewhere R → Record, P → Playback, E → Edit. ⌘1 … ⌘4 → Record / Playback / Edit / Overlay.
     private func installTabKeys() {
         guard tabKeyMonitor == nil else { return }
+        // A click outside a text field ends the typing there – otherwise the field would keep the plain keys.
+        clickMonitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { event in
+            if projects.current != nil, let window = event.window, window.sheetParent == nil,
+               window.firstResponder is NSText, let content = window.contentView {
+                var view = content.hitTest(content.superview?.convert(event.locationInWindow, from: nil) ?? event.locationInWindow)
+                while let v = view, !(v is NSText), !(v is NSTextField) { view = v.superview }
+                if view == nil { Self.leaveTextField(in: window) }
+            }
+            return event
+        }
         tabKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            // Return, enter and esc end the typing in a one-line field (after the field has handled the key).
+            if projects.current != nil, [36, 76, 53].contains(event.keyCode), let window = NSApp.keyWindow,
+               window.sheetParent == nil, (window.firstResponder as? NSText)?.isFieldEditor == true {
+                Self.leaveTextField(in: window)
+            }
+            let digit = Self.digit(of: event)
             if projects.current != nil, NSApp.keyWindow?.attachedSheet == nil,
                event.modifierFlags.intersection([.command, .option, .control, .shift]) == .command,
-               let index = ["1", "2", "3", "4"].firstIndex(of: event.charactersIgnoringModifiers ?? "") {
+               let digit, let index = ["1", "2", "3", "4"].firstIndex(of: digit) {
                 tab = index
                 return nil
             }
@@ -715,7 +736,7 @@ struct ContentView: View {
                   event.modifierFlags.intersection([.command, .option, .control]).isEmpty,
                   !(NSApp.keyWindow?.firstResponder is NSText),
                   NSApp.keyWindow?.attachedSheet == nil else { return event }
-            switch event.charactersIgnoringModifiers?.lowercased() {
+            switch digit ?? event.charactersIgnoringModifiers?.lowercased() {
             // Live edit: 1 / 2 cut to camera A / B (Record and Playback tabs).
             case "1" where tab == 0 && model.recorder.liveCut != nil: model.recorder.cut(to: .a); return nil
             case "2" where tab == 0 && model.recorder.liveCut != nil: model.recorder.cut(to: .b); return nil
@@ -745,6 +766,20 @@ struct ContentView: View {
             case "e": tab = 2; return nil
             default: return event
             }
+        }
+    }
+
+    /// The number keys 1 … 4 by their place on the keyboard: a Slovak, Czech or French layout types + ľ š č … there.
+    private static func digit(of event: NSEvent) -> String? {
+        if let typed = event.charactersIgnoringModifiers, ["1", "2", "3", "4"].contains(typed) { return typed }
+        return [18: "1", 19: "2", 20: "3", 21: "4"][event.keyCode]
+    }
+
+    /// Takes the keyboard focus from the text field once the current event is handled (what was typed is kept).
+    private static func leaveTextField(in window: NSWindow) {
+        let editor = window.firstResponder
+        DispatchQueue.main.async {
+            if window.firstResponder === editor { window.makeFirstResponder(nil) }
         }
     }
 
@@ -1508,6 +1543,200 @@ extension ContentView {
             let clips = await PDFReport.prepare(takes: model.library.takes, options: options)
             try? PDFReport.write(clips: clips, production: "Keys", options: options,
                                  to: out.appendingPathComponent(portrait ? "report_portrait.pdf" : "report.pdf"))
+        }
+        try? log.joined(separator: "\n").write(to: out.appendingPathComponent("result.txt"), atomically: true, encoding: .utf8)
+        exit(0)
+    }
+
+    /// Debug only: `-focusTestDir <folder>` records a short take (simulated inputs), then checks the plain keys after a
+    /// text field had the keyboard focus (return, esc, click outside, ⌘2), space on Playback with the clip list
+    /// focused and the number keys as a Slovak keyboard sends them; writes result.txt; quits.
+    @MainActor
+    func runFocusTestIfRequested() async {
+        guard let dir = UserDefaults.standard.string(forKey: "focusTestDir") else { return }
+        let out = URL(fileURLWithPath: dir)
+        var log: [String] = []
+        func sleep(_ s: Double) async { try? await Task.sleep(nanoseconds: UInt64(s * 1_000_000_000)) }
+        await sleep(2)
+        settings.deviceA = AppSettings.simulatedDeviceID
+        settings.deviceB = AppSettings.simulatedDeviceID
+        settings.cameraTrigger = .off
+        guard let entry = try? projects.create(name: "Focus", director: "", dop: "", notes: "", location: out) else { exit(2) }
+        model.open(entry)
+        await sleep(3)
+        guard let window = NSApp.windows.first(where: { $0.isVisible && $0.title == "Focus" }) else { exit(3) }
+        func activate() async {
+            NSApp.activate(ignoringOtherApps: true)
+            window.makeKeyAndOrderFront(nil)
+            await sleep(0.5)
+        }
+        func focus() -> String { window.firstResponder.map { String(describing: type(of: $0)) } ?? "nil" }
+        func press(_ key: String, _ code: UInt16, _ flags: NSEvent.ModifierFlags = []) async {
+            guard let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags,
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil,
+                characters: key, charactersIgnoringModifiers: key, isARepeat: false, keyCode: code) else { return }
+            NSApp.postEvent(event, atStart: false)
+            await sleep(0.6)
+        }
+        func click(_ point: NSPoint) async {
+            for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+                guard let event = NSEvent.mouseEvent(with: type, location: point, modifierFlags: [],
+                    timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil,
+                    eventNumber: 0, clickCount: 1, pressure: 1) else { return }
+                NSApp.postEvent(event, atStart: false)
+            }
+            await sleep(0.6)
+        }
+        func views<V: NSView>(_ type: V.Type, _ view: NSView?) -> [V] {
+            guard let view, !view.isHiddenOrHasHiddenAncestor else { return [] }
+            return ((view as? V).map { [$0] } ?? []) + view.subviews.flatMap { views(type, $0) }
+        }
+        func focusField() async {
+            let field = views(NSTextField.self, window.contentView).first { $0.isEditable && $0.isEnabled }
+            let ok = field.map { window.makeFirstResponder($0) } ?? false
+            await sleep(0.4)
+            log.append("  field focused \(ok), focus \(focus())")
+        }
+        func check(_ name: String, _ ok: Bool) { log.append("\(ok ? "OK   " : "FAIL ") \(name) (tab \(tab), focus \(focus()))") }
+
+        await activate()
+        log.append("key window \(NSApp.keyWindow === window), focus after opening the project: \(focus())")
+        await press("r", 15); check("R starts REC", model.recorder.isRecording)
+        await sleep(2)
+        await press("r", 15)
+        for _ in 0..<100 where model.recorder.isRecording { await sleep(0.1) }
+        model.library.refresh(); await sleep(1.5)
+        for index in [1, 2, 3, 0] { tab = index; await sleep(1); log.append("focus on tab \(index): \(focus())") }
+
+        await focusField(); await press("p", 35); check("P in a field is typed, not a shortcut", tab == 0)
+        await press("\r", 36); await press("p", 35); check("return leaves the field, P → Playback", tab == 1)
+        tab = 0; await sleep(0.8)
+        await focusField(); await press("\u{1b}", 53); await press("e", 14); check("esc leaves the field, E → Edit", tab == 2)
+        tab = 0; await sleep(0.8)
+        await focusField()
+        await click(NSPoint(x: window.frame.width * 0.25, y: window.contentLayoutRect.height * 0.75))
+        await press("p", 35); check("click on the picture leaves the field, P → Playback", tab == 1)
+        tab = 0; await sleep(0.8)
+        await focusField(); await press("2", 19, .command); await press("e", 14); check("⌘2 from a field, then E → Edit", tab == 2)
+
+        tab = 0; await sleep(0.5)
+        UserDefaults.standard.set(true, forKey: "snapshotShowClips")
+        tab = 1; await sleep(1.5)
+        if model.player.take == nil, let take = model.library.takes.first { model.player.load(take); await sleep(1.5) }
+        let list = views(NSTableView.self, window.contentView).first
+        log.append("  text fields \(views(NSTextField.self, window.contentView).filter(\.isEditable).count), all \(NSApp.windows.map { views(NSTextField.self, $0.contentView).count })")
+        log.append("  clips \(model.library.takes.count), list focused \(list.map { window.makeFirstResponder($0) } ?? false)")
+        await press(" ", 49); check("space plays with the list focused", model.player.isPlaying)
+        await press(" ", 49); check("space pauses", !model.player.isPlaying)
+        await focusField()
+        await press(" ", 49); check("space in the search field is typed", !model.player.isPlaying)
+        await click(NSPoint(x: window.frame.width * 0.6, y: window.contentLayoutRect.height * 0.75))
+        await press(" ", 49); check("space plays after a click outside the search field", model.player.isPlaying)
+        if model.player.isPlaying { await press(" ", 49) }
+        await focusField()
+        await click(NSPoint(x: 12, y: 12))
+        log.append("focus after a click in the corner: \(focus())")
+
+        window.makeFirstResponder(nil)
+        for (key, code, index) in [("+", 18, 0), ("ľ", 19, 1), ("š", 20, 2), ("č", 21, 3)] as [(String, UInt16, Int)] {
+            await press(key, code, .command); check("Slovak ⌘\(index + 1)", tab == index)
+        }
+        try? log.joined(separator: "\n").write(to: out.appendingPathComponent("result.txt"), atomically: true, encoding: .utf8)
+        exit(0)
+    }
+
+    /// Debug only: `-layoutTestDir <folder>` shows Record (simulated inputs) in many window sizes, with and without the
+    /// camera settings, and logs how busy the main thread is and how often the picture width changes (a layout that
+    /// flips between two sizes never settles); writes result.txt; quits.
+    @MainActor
+    func runLayoutTestIfRequested() async {
+        guard let dir = UserDefaults.standard.string(forKey: "layoutTestDir") else { return }
+        let out = URL(fileURLWithPath: dir)
+        var log: [String] = []
+        func sleep(_ s: Double) async { try? await Task.sleep(nanoseconds: UInt64(s * 1_000_000_000)) }
+        await sleep(2)
+        settings.deviceA = AppSettings.simulatedDeviceID
+        settings.deviceB = AppSettings.simulatedDeviceID
+        settings.cameraTrigger = .off
+        guard let entry = try? projects.create(name: "Layout", director: "", dop: "", notes: "", location: out) else { exit(2) }
+        model.open(entry)
+        await sleep(3)
+        guard let window = NSApp.windows.first(where: { $0.isVisible && $0.title == "Layout" }) else { exit(3) }
+        func cpu() -> Double {
+            var info = thread_basic_info()
+            var count = mach_msg_type_number_t(MemoryLayout<thread_basic_info>.size / MemoryLayout<integer_t>.size)
+            _ = withUnsafeMutablePointer(to: &info) {
+                $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
+                    thread_info(pthread_mach_thread_np(pthread_self()), thread_flavor_t(THREAD_BASIC_INFO), $0, &count)
+                }
+            }
+            return Double(info.user_time.seconds + info.system_time.seconds)
+                + Double(info.user_time.microseconds + info.system_time.microseconds) / 1_000_000
+        }
+        var bad = 0
+        for setup in [true, false] {
+            settings.showCameraSetup = setup
+            var sizes = [NSSize(width: 1487, height: 1340)]
+            if UserDefaults.standard.bool(forKey: "layoutTestShort") { continue }   // only the pictures
+            for w in [1100, 1300, 1487, 1700, 2000, 2400, 2560] { for h in [732, 820, 900, 1000, 1080, 1140, 1240, 1340] { sizes.append(NSSize(width: w, height: h)) } }
+            for size in sizes {
+                window.setFrame(NSRect(origin: NSPoint(x: 20, y: 20), size: size), display: true)
+                await sleep(0.35)
+                let changes = CameraPanel.widthChanges, busy = cpu(), start = Date()
+                await sleep(0.4)
+                let load = (cpu() - busy) / Date().timeIntervalSince(start) * 100
+                let took = Date().timeIntervalSince(start)
+                let flips = CameraPanel.widthChanges - changes
+                if load > 50 || flips > 4 { bad += 1 }
+                do {
+                    log.append(String(format: "setup %@  window %.0f x %.0f (asked %.0f x %.0f): main thread %.0f %% (0.4 s took %.1f), width changes %d, last widths %@",
+                                      setup ? "on " : "off", window.frame.width, window.frame.height, size.width, size.height, load, took, flips,
+                                      CameraPanel.lastWidths.map { String(format: "%.1f", $0) }.joined(separator: " ")))
+                    let full = (window.frame.width - RecordView.pictureGap) / 2
+                    log.append(String(format: "PIC %@ %.0fx%.0f picture %.0f of %.0f = %.0f %%", setup ? "on " : "off", window.frame.width, window.frame.height,
+                                      CameraPanel.lastWidths.last ?? 0, full, (CameraPanel.lastWidths.last ?? 0) / full * 100))
+                    try? log.joined(separator: "\n").write(to: out.appendingPathComponent("result.txt"), atomically: true, encoding: .utf8)
+                }
+            }
+            log.append("setup \(setup ? "on" : "off"): \(sizes.count) sizes")
+        }
+        log.append("bad sizes \(bad)")
+        // Longer: the same windows with the camera settings on, idle and while recording.
+        settings.showCameraSetup = true
+        for (index, size) in [NSSize(width: 1487, height: 1340), NSSize(width: 2400, height: 1340), NSSize(width: 1487, height: 900), NSSize(width: 1100, height: 1000), NSSize(width: 1100, height: 720), NSSize(width: 1800, height: 1000)].enumerated() {
+            window.setFrame(NSRect(origin: NSPoint(x: 20, y: 20), size: size), display: true)
+            for recording in [false, true] {
+                if recording { model.recorder.toggleRecording() }
+                await sleep(1.5)
+                let busy = cpu(), start = Date()
+                var longest = 0.0
+                for _ in 0..<250 { let t = Date(); await sleep(0.02); longest = max(longest, Date().timeIntervalSince(t) - 0.02) }
+                log.append(String(format: "%.0f x %.0f %@: main thread %.0f %%, longest block %.0f ms", size.width, size.height,
+                                  recording ? "recording" : "idle", (cpu() - busy) / Date().timeIntervalSince(start) * 100, longest * 1000))
+            }
+            model.recorder.toggleRecording()
+            for _ in 0..<100 where model.recorder.isRecording { await sleep(0.1) }
+            if let view = window.contentView, let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
+                view.cacheDisplay(in: view.bounds, to: rep)
+                try? rep.representation(using: .png, properties: [:])?.write(to: out.appendingPathComponent("window\(index).png"))
+            }
+        }
+        // Everything that makes the rows longer: live edit, monitor sound, episodes; then one camera.
+        settings.monitorEnabled = true
+        settings.episodes = true
+        model.recorder.setLiveEdit(true)
+        for one in [false, true] {
+            if one { model.recorder.setLiveEdit(false); settings.cameraBOn = false }
+            for size in [NSSize(width: 1100, height: 720), NSSize(width: 1100, height: 1000), NSSize(width: 1300, height: 1100), NSSize(width: 1487, height: 900), NSSize(width: 1700, height: 1300)] {
+                window.setFrame(NSRect(origin: NSPoint(x: 20, y: 20), size: size), display: true)
+                await sleep(0.8)
+                if !one { model.recorder.toggleRecording(); await sleep(1.2) }
+                if let view = window.contentView, let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
+                    view.cacheDisplay(in: view.bounds, to: rep)
+                    try? rep.representation(using: .png, properties: [:])?.write(to: out.appendingPathComponent("window\(one ? "One" : "All")\(Int(size.width))x\(Int(size.height)).png"))
+                }
+                if !one { model.recorder.toggleRecording(); for _ in 0..<100 where model.recorder.isRecording { await sleep(0.1) } }
+            }
         }
         try? log.joined(separator: "\n").write(to: out.appendingPathComponent("result.txt"), atomically: true, encoding: .utf8)
         exit(0)

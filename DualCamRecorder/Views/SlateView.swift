@@ -310,38 +310,108 @@ struct BigTextFieldStyle: TextFieldStyle {
 struct SlatePanel: View {
     @ObservedObject var controller: RecordingController
     @ObservedObject var settings: AppSettings
-    /// Low window: small board and fields, the hint only as a tooltip.
-    var compact = false
-
-    /// While recording, show the frozen slate of the running take (with the live note / good flag).
-    private var displayedSlate: SlateInfo {
-        guard var shown = controller.recordingSlate else { return settings.slate }
-        shown.note = settings.slate.note
-        shown.good = settings.slate.good
-        return shown
-    }
+    var density = RecordDensity.large
+    /// Lower window: small fields, the hint only as a tooltip.
+    private var compact: Bool { density != .large }
+    /// Two rows of small fields: lowest window, or a narrow one where the camera settings need the room.
+    private var mini: Bool { density == .mini || (settings.showCameraSetup && width > 0 && width < Self.fullWidth) }
+    /// The big fields (about 720 pt) with the narrowest camera settings on both sides.
+    private static var fullWidth: CGFloat { 720 + 2 * (CameraSetupColumns.minWidth(3) + gap) }
+    @State private var columns = 3
+    /// Width of the camera settings on each side of the fields.
+    @State private var setupWidth: CGFloat = CameraSetupColumns.minWidth(3)
+    private static let gap: CGFloat = 16
 
     var body: some View {
-        // Board at the left edge, fields centered in the window (an invisible board on the right balances it).
-        // In a narrower window the invisible board goes and the fields center in the room next to the board –
-        // otherwise the whole window content got wider than the window and its left edge was cut off.
-        ViewThatFits(in: .horizontal) {
-            HStack(alignment: .top, spacing: 0) {
-                board
-                Spacer(minLength: 16)
-                fields
-                Spacer(minLength: 16)
-                SlateBoard(slate: displayedSlate, large: !compact, showEpisode: settings.episodes).hidden()
+        // Slate fields in the middle, the camera settings beside them: camera A on the left, B on the right.
+        HStack(alignment: .center, spacing: Self.gap) {
+            if settings.showCameraSetup {
+                CameraSetupColumns(controller: controller, settings: settings, role: .a, columns: mini ? columns : 3, width: setupWidth)
             }
-            HStack(alignment: .top, spacing: 16) {
-                board
-                fields.frame(maxWidth: .infinity)
+            Group {
+                if mini { miniFields } else { fields }
+            }
+            .frame(minWidth: 0, maxWidth: .infinity)
+            if settings.showCameraSetup {
+                CameraSetupColumns(controller: controller, settings: settings, role: .b, columns: mini ? columns : 3, width: setupWidth)
             }
         }
+        .frame(minWidth: 0, maxWidth: .infinity)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .onValueChange(of: width) { _, _ in fit() }
+        .onValueChange(of: mini) { _, _ in fit() }
+        .onAppear { fit() }
     }
 
-    private var board: some View {
-        SlateBoard(slate: displayedSlate, recording: controller.isRecording, large: !compact, showEpisode: settings.episodes)
+    @State private var width: CGFloat = 0
+
+    /// Camera settings as wide as the room beside the slate fields; in a low and wide window five columns (two rows).
+    private func fit() {
+        guard width > 0 else { return }
+        let slate: CGFloat = mini ? (settings.episodes ? 625 : 610) : 720
+        let room = (width - slate) / 2 - Self.gap
+        columns = room >= CameraSetupColumns.minWidth(5) ? 5 : 3
+        let shown = mini ? columns : 3
+        setupWidth = min(max(room, CameraSetupColumns.minWidth(shown)), CameraSetupColumns.maxWidth(shown))
+    }
+
+    /// Lowest window: everything in two rows, as high as two rows of the camera settings.
+    private var miniFields: some View {
+        VStack(spacing: 4) {
+            HStack(alignment: .bottom, spacing: 8) {
+                Group {
+                    if settings.episodes { small("Ep.", Binding(get: { slate.episode }, set: { controller.setSlateEpisode($0) })).frame(width: 46) }
+                    small("Scene", Binding(get: { slate.scene }, set: { controller.setSlateScene($0) })).frame(width: 58)
+                    small("Shot", Binding(get: { slate.shot }, set: { controller.setSlateShot($0) })).frame(width: 58)
+                    titled("Take") {
+                        HStack(spacing: 2) {
+                            TextField("", value: $settings.slate.take, format: .number).textFieldStyle(SetupFieldStyle()).frame(width: 42)
+                            Stepper("", value: $settings.slate.take, in: 1...999).labelsHidden()
+                        }
+                    }
+                    Picker("", selection: $settings.slate.location) {
+                        ForEach(SlateInfo.Location.allCases) { Text($0.title).tag($0) }
+                    }
+                    .labelsHidden().fixedSize()
+                    Picker("", selection: $settings.slate.timeOfDay) {
+                        ForEach(SlateInfo.TimeOfDay.allCases) { Text($0.title).tag($0) }
+                    }
+                    .labelsHidden().fixedSize()
+                    Toggle("MOS", isOn: $settings.slate.mos).toggleStyle(.button).help("Without sound")
+                }
+                .disabled(controller.slateLocked)
+                Toggle(isOn: $settings.slate.good) { Image(systemName: settings.slate.good ? "star.fill" : "star") }
+                    .toggleStyle(.button).help("Good (circled) take")
+                Toggle(isOn: $settings.showCameraSetup) { Image(systemName: "camera.aperture") }
+                    .toggleStyle(.button).help("Camera Settings: lens, stop, distance, height, tilt … of both cameras beside the slate")
+            }
+            HStack(alignment: .bottom, spacing: 8) {
+                Group {
+                    small("Production", $settings.slate.production)
+                    small("Director", $settings.slate.director)
+                    small("DoP", $settings.slate.cameraOperator)
+                    small("Day", $settings.slate.shootingDay).frame(maxWidth: 70)
+                }
+                .disabled(controller.slateLocked)
+                small("Note", $settings.slate.note).layoutPriority(1).frame(minWidth: 130)
+            }
+            .frame(maxWidth: 900)
+        }
+        .help(slateHint)
+    }
+
+    /// Frozen values of the running take while recording.
+    private var slate: SlateInfo { controller.recordingSlate ?? settings.slate }
+
+    private func small(_ title: String, _ text: Binding<String>) -> some View {
+        titled(title) { TextField(title, text: text).textFieldStyle(SetupFieldStyle()) }
+    }
+
+    private func titled<Field: View>(_ title: String, @ViewBuilder _ field: () -> Field) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title).font(.caption).foregroundStyle(.secondary).lineLimit(1).padding(.leading, SetupFieldStyle.inset)
+            field()
+        }
     }
 
     private var fields: some View {
@@ -357,7 +427,7 @@ struct SlatePanel: View {
                     .toggleStyle(.button)
                     .fixedSize()
                     .padding(.leading, 8)
-                    .help("Shows lens, stop, distance, height, tilt … under both cameras – saved with every clip and printed in the PDF report")
+                    .help("Shows lens, stop, distance, height, tilt … of both cameras beside the slate – saved with every clip and printed in the PDF report")
                 }
                 .help(compact ? slateHint : "")
                 SlateFields(slate: $settings.slate,

@@ -25,6 +25,14 @@ struct DeviceOption: Identifiable, Hashable {
     let title: String
 }
 
+/// Time of the running take and the space on the recording disk, changing twice a second – a separate object, so only
+/// the timer and the disk line redraw, not the whole Record tab (that made the live pictures stutter).
+final class RecordingProgress: ObservableObject {
+    @Published fileprivate(set) var elapsed: TimeInterval = 0
+    @Published fileprivate(set) var freeBytes: Int64?
+    @Published fileprivate(set) var totalBytes: Int64?
+}
+
 final class RecordingController: NSObject, ObservableObject, DLDeviceBrowserDelegate {
     enum State: Equatable {
         case idle
@@ -43,9 +51,11 @@ final class RecordingController: NSObject, ObservableObject, DLDeviceBrowserDele
     @Published private(set) var outputDevices: [DLDeviceDescriptor] = []
     @Published private(set) var state: State = .idle
     @Published private(set) var nextTake: Int = 1
-    @Published private(set) var elapsed: TimeInterval = 0
-    @Published private(set) var freeBytes: Int64?
-    @Published private(set) var totalBytes: Int64?
+    /// Running time and disk space (observe `progress` to show them).
+    let progress = RecordingProgress()
+    private(set) var elapsed: TimeInterval { get { progress.elapsed } set { progress.elapsed = newValue } }
+    private(set) var freeBytes: Int64? { get { progress.freeBytes } set { progress.freeBytes = newValue } }
+    private(set) var totalBytes: Int64? { get { progress.totalBytes } set { progress.totalBytes = newValue } }
     @Published private(set) var lastTakeMessage: String?
     /// Measured start offset of the last take: first frame B − first frame A (ms).
     @Published private(set) var lastStartOffsetMs: Double?
@@ -756,7 +766,8 @@ final class RecordingController: NSObject, ObservableObject, DLDeviceBrowserDele
             let total = values?.volumeTotalCapacity.map { Int64($0) }
             DispatchQueue.main.async {
                 self.diskSpaceQueryRunning = false
-                if self.freeBytes != free { self.freeBytes = free }
+                // Only when the text on Record changes – the free space moves all the time (other apps write too).
+                if self.freeBytes == nil || DisplayFormat.bytes(self.freeBytes) != DisplayFormat.bytes(free) { self.freeBytes = free }
                 if self.totalBytes != total { self.totalBytes = total }
             }
         }

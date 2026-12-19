@@ -50,7 +50,7 @@ struct HelpView: View {
                     term("Time axis", "Under the timer while recording: the take so far (grey) with its IN–OUT ranges in yellow – the red line is now. The same ranges come with the clip to Playback")
                     term("Monitor sound", "Next to LIVE EDIT (when the Blackmagic monitor is on): the live sound in the monitor output – on / off and volume. It is the sound as it is recorded: the audio interface when it is used, else camera A's SDI sound")
                     term("Waveform", "⇧⌘W: measures the camera's signal before the LUT and the mask – the LUT changes the look on the screen, not the waveform")
-                    term("Camera Settings", "Button next to Slate: fields under both cameras. A bare number gets its unit when you leave the field (or ↵ / REC): Lens 32 → 32mm, Stop 2.8 → T2.8, Distance / Height 3.2 → 3.2 m, Tilt / Shutter 180 → 180°, WB 5600 → 5600K. Text with its own unit (AWB, 1/50, 10 ft) stays; ISO and Filter are not changed")
+                    term("Camera Settings", "Button next to Slate: fields of camera A on the left and camera B on the right of the slate. A bare number gets its unit when you leave the field (or ↵ / REC): Lens 32 → 32mm, Stop 2.8 → T2.8, Distance / Height 3.2 → 3.2 m, Tilt / Shutter 180 → 180°, WB 5600 → 5600K. Text with its own unit (AWB, 1/50, 10 ft) stays; ISO and Filter are not changed")
                 }
 
                 section("Playback") {
@@ -135,7 +135,7 @@ struct HelpView: View {
                     sign(HStack(spacing: 6) { Text("A").foregroundStyle(.green); Text("–") }, "Clip list: file of camera A exists, camera B was off")
                     sign(Text("MOS").fontWeight(.semibold), "Slate mark “without sound” – sound is still recorded (Audio Off in Project settings)")
                     sign(Text("INT / EXT · DAY / NIGHT").fontWeight(.semibold), "Slate marks for the clip log and the PDF report")
-                    sign(Label("Camera Settings", systemImage: "camera.aperture"), "Record (next to Slate): camera settings under both cameras – lens, stop, distance, height, tilt, filter, ISO, shutter, WB. Kept for the next takes, saved with every clip, in the PDF report")
+                    sign(Label("Camera Settings", systemImage: "camera.aperture"), "Record (next to Slate): camera settings of both cameras beside the slate – lens, stop, distance, height, tilt, filter, ISO, shutter, WB. Kept for the next takes, saved with every clip, in the PDF report")
                 }
 
                 section("Monitor output (Blackmagic monitor)") {

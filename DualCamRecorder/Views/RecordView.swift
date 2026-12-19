@@ -6,15 +6,42 @@
 import SwiftUI
 import AppKit
 
+/// How much room the controls on Record take. The pictures come first: they get the full width of the window whenever
+/// its height allows it, and the controls take the largest size that fits under them.
+enum RecordDensity {
+    case large, small, mini
+
+    static func fitting(_ size: CGSize, cameras: Int) -> RecordDensity {
+        let panel = (size.width - RecordView.pictureGap) / CGFloat(cameras)
+        let picture = panel * 9 / 16
+        let titles: CGFloat = panel < 830 ? 34 : 0   // the title row breaks in two
+        let room = size.height - picture - titles
+        return room >= 672 ? .large : room >= 510 ? .small : .mini
+    }
+}
+
 struct RecordView: View {
     @ObservedObject var controller: RecordingController
     @ObservedObject var settings: AppSettings
     @ObservedObject var backup: BackupManager
     /// Only the two camera pictures, nothing else (toggled with ⌘F).
     var screensOnly = false
-    /// Low window: smaller transport and slate, numbers in one line – more height for the pictures.
-    @State private var compact = false
-    static let compactBelowHeight: CGFloat = 1050
+    /// Size of everything that is not a picture: the largest one that still leaves the pictures their full width.
+    @State private var density = RecordDensity.small
+    private var compact: Bool { density != .large }
+    private var mini: Bool { density == .mini }
+    /// Width for the buttons and the timer.
+    @State private var barWidth: CGFloat = 0
+
+    /// Live edit's 1 / 2 buttons and the monitor sound make the row of buttons longer.
+    private var barExtras: CGFloat { (controller.liveEdit ? 124 : 0) + (settings.monitorEnabled ? 218 : 0) }
+    /// Buttons and timer do not fit in one row: leave out IN / OUT and the timeline next to the timer.
+    private var shortBar: Bool { compact && barWidth > 0 && (mini ? 1026 : 964) + barExtras > barWidth }
+    /// Still too long (narrowest window with everything on): a little smaller, never over the edge.
+    private var barScale: CGFloat {
+        guard barWidth > 0 else { return 1 }
+        return min(1, barWidth / ((shortBar ? 812 : mini ? 1026 : compact ? 964 : 776) + barExtras))
+    }
 
     var body: some View {
         if screensOnly {
@@ -68,7 +95,7 @@ struct RecordView: View {
     }
 
     private var normalBody: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: mini ? 7 : 12) {
             // The pictures go up to the window edges and right next to each other.
             HStack(alignment: .top, spacing: Self.pictureGap) {
                 if settings.isCameraOn(.a) {
@@ -92,10 +119,10 @@ struct RecordView: View {
             Divider()
             transportBar
             Divider()
-            SlatePanel(controller: controller, settings: settings, compact: compact)
+            SlatePanel(controller: controller, settings: settings, density: density)
                 .tourAnchor(.slate)
             Divider()
-            filesAndDisk
+            if mini { filesAndDiskLine } else { filesAndDisk }
             if let error = controller.errorMessage {
                 Text(error)
                     .foregroundStyle(.red)
@@ -106,8 +133,13 @@ struct RecordView: View {
                     .textSelection(.enabled)
             }
         }
-        .padding(compact ? 10 : 16)
-        .onGeometryChange(for: Bool.self) { $0.size.height < Self.compactBelowHeight } action: { compact = $0 }
+        .padding(.horizontal, compact ? 10 : 16)
+        .padding(.vertical, mini ? 7 : compact ? 10 : 16)
+        // The size of the window, never of the content – the density must not depend on its own result.
+        .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .top)
+        .onGeometryChange(for: RecordDensity.self) { [cameras = settings.isCameraOn(.a) && settings.isCameraOn(.b) ? 2 : 1] in
+            RecordDensity.fitting($0.size, cameras: cameras)
+        } action: { density = $0 }
     }
 
     /// REC/STOP, IN and OUT side by side with the same height; timer and IN/OUT times below.
@@ -116,23 +148,36 @@ struct RecordView: View {
             if case .recording = controller.state { return true }
             return false
         }()
-        let buttonHeight: CGFloat = compact ? 34 : 48
-        let timer = VStack(spacing: compact ? 2 : 10) {
-            Text(DisplayFormat.duration(controller.elapsed))
-                .font(.system(size: compact ? 24 : 30, weight: .semibold, design: .monospaced))
-                .foregroundStyle(controller.isRecording ? .red : .primary)
-            Text("IN \(DisplayFormat.mark(controller.marks.inPoint))  ·  OUT \(DisplayFormat.mark(controller.marks.outPoint))"
-                 + (controller.marks.ranges.count > 1 ? "  ·  \(controller.marks.ranges.count) ranges" : ""))
-                .font(.system(compact ? .callout : .title3, design: .monospaced))
-                .foregroundStyle(.secondary)
-            // The take so far, with its IN–OUT ranges.
-            MarksTimeline(duration: controller.isRecording ? controller.elapsed : 0, marks: controller.marks,
-                          position: controller.isRecording ? controller.elapsed : nil, height: compact ? 10 : 14)
-                .frame(width: compact ? 260 : 340)
+        let buttonHeight: CGFloat = mini ? 30 : compact ? 34 : 48
+        let sync = Group {
             if settings.isCameraOn(.a) && settings.isCameraOn(.b) {
                 TimecodeSyncLabel(a: controller.channelA.signal, b: controller.channelB.signal,
                                   nameA: settings.cameraNames.a, nameB: settings.cameraNames.b)
             }
+        }
+        let inOut = Text("IN \(DisplayFormat.mark(controller.marks.inPoint))  ·  OUT \(DisplayFormat.mark(controller.marks.outPoint))"
+                         + (controller.marks.ranges.count > 1 ? "  ·  \(controller.marks.ranges.count) ranges" : ""))
+        let clock = Group {
+            // Timer and timeline lie over a place of a fixed size: running, they do not start a new layout of the window.
+            Text("00:00:00")
+                .font(TakeTimer.font(compact: compact))
+                .hidden()
+                .overlay { TakeTimer(progress: controller.progress, recording: controller.isRecording, compact: compact).fixedSize() }
+        }
+        let timeline = Color.clear
+            .frame(width: mini ? 170 : compact ? 260 : 340, height: mini ? 8 : compact ? 10 : 14)
+            .overlay {
+                TakeTimeline(progress: controller.progress, recording: controller.isRecording, marks: controller.marks,
+                             height: mini ? 8 : compact ? 10 : 14)
+            }
+        let timer = VStack(spacing: compact ? 2 : 10) {
+            clock
+            inOut
+                .font(.system(compact ? .callout : .title3, design: .monospaced))
+                .foregroundStyle(.secondary)
+            // The take so far, with its IN–OUT ranges.
+            timeline
+            sync
         }
         let buttons = HStack(alignment: .center, spacing: 10) {
                 // Idle: grey with a coloured edge. Running: filled with the colour, shows STOP until it is stopped.
@@ -187,14 +232,30 @@ struct RecordView: View {
                 }
         }
         return Group {
-            if compact {
+            if mini || shortBar {
+                // One low row: time over the sync of the cameras, IN / OUT over the timeline.
+                HStack(spacing: 14) {
+                    buttons
+                    VStack(spacing: 0) { clock; sync.font(.caption) }
+                    if !shortBar {
+                        VStack(spacing: 4) {
+                            inOut.font(.system(.caption, design: .monospaced)).foregroundStyle(.secondary)
+                                .lineLimit(1).minimumScaleFactor(0.7).frame(width: 200)
+                            timeline
+                        }
+                    }
+                }
+            } else if compact {
                 // One row: buttons, then the timer with IN / OUT.
                 HStack(spacing: 24) { buttons; timer }
             } else {
                 VStack(spacing: 10) { buttons; timer }
             }
         }
-        .frame(maxWidth: .infinity)
+        .fixedSize(horizontal: true, vertical: false)   // buttons never squeezed to an icon
+        .scaleEffect(barScale)
+        .frame(minWidth: 0, maxWidth: .infinity)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { barWidth = $0 }
     }
 
     /// Next / recording file names and disk info, at the bottom under the slate.
@@ -210,14 +271,7 @@ struct RecordView: View {
             }
             HStack(spacing: 12) {
                 Image(systemName: "internaldrive")
-                Text("Free: \(DisplayFormat.bytes(controller.freeBytes)) of \(DisplayFormat.bytes(controller.totalBytes))")
-                if let free = controller.freeBytes, let total = controller.totalBytes, total > 0 {
-                    ProgressView(value: Double(total - free), total: Double(total))
-                        .frame(width: 160)
-                        .tint(Double(free) / Double(total) < 0.1 ? .red : .accentColor)
-                }
-                Text("Recording time left: \(DisplayFormat.remaining(controller.estimatedRemaining))")
-                    .foregroundStyle(.secondary)
+                DiskSpaceLabel(progress: controller.progress, controller: controller)
                 Text(settings.recordFolderPath)
                     .foregroundStyle(.secondary)
                     .lineLimit(1).truncationMode(.middle)
@@ -232,6 +286,29 @@ struct RecordView: View {
             }
             .font(.callout)
         }
+        .frame(maxWidth: .infinity)
+    }
+
+    /// Low window: file names and disk in one line.
+    private var filesAndDiskLine: some View {
+        HStack(spacing: 10) {
+            Text(takeLabel).lineLimit(1).truncationMode(.tail).help(takeLabel).layoutPriority(-1)
+            if settings.audioInterfaceMode == .withSDI {
+                AudioInterfaceStatus(audio: controller.audioInterface, delayMs: settings.audioInterfaceDelayMs).lineLimit(1)
+            }
+            DiskSpaceLabel(progress: controller.progress, controller: controller, short: true).fixedSize()
+            Button { NSWorkspace.shared.activateFileViewerSelecting([settings.recordFolderURL]) } label: { Image(systemName: "folder") }
+                .buttonStyle(.borderless)
+                .help("Show in Finder: \(settings.recordFolderPath)")
+            if let status = backup.shortStatus {
+                Image(systemName: backup.isProblem ? "externaldrive.badge.xmark" : "externaldrive.badge.checkmark")
+                    .foregroundStyle(backup.isProblem ? Color.red : Color.secondary)
+                    .help(status)
+            }
+        }
+        .font(.callout)
+        .foregroundStyle(.secondary)
+        .padding(.horizontal, 150)   // clear of the names in the corners
         .frame(maxWidth: .infinity)
     }
 
@@ -266,6 +343,63 @@ struct RecordView: View {
     }
 }
 
+/// Time of the running take.
+private struct TakeTimer: View {
+    @ObservedObject var progress: RecordingProgress
+    let recording: Bool
+    let compact: Bool
+
+    var body: some View {
+        Text(DisplayFormat.duration(progress.elapsed))
+            .font(Self.font(compact: compact))
+            .foregroundStyle(recording ? .red : .primary)
+    }
+
+    static func font(compact: Bool) -> Font { .system(size: compact ? 24 : 30, weight: .semibold, design: .monospaced) }
+}
+
+/// The take so far with its IN–OUT ranges.
+private struct TakeTimeline: View {
+    @ObservedObject var progress: RecordingProgress
+    let recording: Bool
+    let marks: TakeMarks
+    let height: CGFloat
+
+    var body: some View {
+        MarksTimeline(duration: recording ? progress.elapsed : 0, marks: marks,
+                      position: recording ? progress.elapsed : nil, height: height)
+    }
+}
+
+/// Free space and the recording time left on the disk.
+private struct DiskSpaceLabel: View {
+    @ObservedObject var progress: RecordingProgress
+    let controller: RecordingController
+    /// Free space and time only, in one text.
+    var short = false
+
+    var body: some View {
+        if short {
+            Text("Free: \(DisplayFormat.bytes(progress.freeBytes)) · \(DisplayFormat.remaining(controller.estimatedRemaining)) left")
+        } else {
+            full
+        }
+    }
+
+    private var full: some View {
+        Group {
+            Text("Free: \(DisplayFormat.bytes(progress.freeBytes)) of \(DisplayFormat.bytes(progress.totalBytes))")
+            if let free = progress.freeBytes, let total = progress.totalBytes, total > 0 {
+                ProgressView(value: Double(total - free), total: Double(total))
+                    .frame(width: 160)
+                    .tint(Double(free) / Double(total) < 0.1 ? .red : .accentColor)
+            }
+            Text("Recording time left: \(DisplayFormat.remaining(controller.estimatedRemaining))")
+                .foregroundStyle(.secondary)
+        }
+    }
+}
+
 /// Device picker + live preview + status for one camera.
 struct CameraPanel: View {
     @ObservedObject var controller: RecordingController
@@ -276,6 +410,7 @@ struct CameraPanel: View {
     /// Width of the picture: title row and stats line up with it, everything centered
     /// (with one camera the picture is limited by the window height and does not fill the width).
     @State private var pictureWidth: CGFloat?
+    @State private var headerRows = 2
 
     /// "Camera A" title. With two cameras it is an ON / OFF button; a camera that is off has no panel,
     /// so its OFF button is shown next to the title of the camera that is still on.
@@ -349,44 +484,50 @@ struct CameraPanel: View {
 
     var body: some View {
         VStack(alignment: panelAlignment.horizontal, spacing: 8) {
-            // One row when there is room; in a narrower window two rows (title · camera, then the
-            // buttons and the clip number) – one row made the window content wider than the window.
-            ViewThatFits(in: .horizontal) {
-                HStack {
-                    cameraTitles
-                        .fixedSize()   // never squeezed, even when the picture is narrow
-                    Spacer(minLength: 12)
-                    cameraPicker
-                    picturButtons
-                    clipNumber(minFieldWidth: 150)
-                }
-                VStack(spacing: 6) {
+            // One row when there is room; in a narrower window two or three. The number of rows comes only from the
+            // width of the panel, never from the picture: more rows make the picture smaller, and a row count that
+            // followed the picture flipped back and forth without end (the app froze at some window sizes).
+            Group {
+                switch headerRows {
+                case 1:
                     HStack {
-                        cameraTitles.fixedSize()
+                        cameraTitles
+                            .fixedSize()   // never squeezed, even when the picture is narrow
                         Spacer(minLength: 12)
                         cameraPicker
-                    }
-                    HStack {
                         picturButtons
-                        Spacer(minLength: 8)
-                        clipNumber(minFieldWidth: 110)
+                        clipNumber(minFieldWidth: 150)
                     }
-                }
-                // Narrow window: buttons and clip number each on their own row.
-                VStack(spacing: 6) {
-                    HStack {
-                        cameraTitles.fixedSize()
-                        Spacer(minLength: 12)
-                        cameraPicker
+                case 2:
+                    VStack(spacing: 6) {
+                        HStack {
+                            cameraTitles.fixedSize()
+                            Spacer(minLength: 12)
+                            cameraPicker
+                        }
+                        HStack {
+                            picturButtons
+                            Spacer(minLength: 8)
+                            clipNumber(minFieldWidth: 110)
+                        }
                     }
-                    HStack { picturButtons; Spacer(minLength: 0) }
-                    HStack { clipNumber(minFieldWidth: 90); Spacer(minLength: 0) }
+                default:
+                    // Narrow window: the clip number has its own row.
+                    VStack(spacing: 6) {
+                        HStack {
+                            cameraTitles.fixedSize()
+                            Spacer(minLength: 4)
+                            cameraPicker
+                            picturButtons
+                        }
+                        HStack { clipNumber(minFieldWidth: 90); Spacer(minLength: 0) }
+                    }
                 }
             }
             .padding(.horizontal, Self.textInset)
             .tourAnchor(.camera, enabled: channel.role == .a || !settings.isCameraOn(.a))
-            // As wide as the picture; a small picture would squeeze the buttons, so then half the window.
-            .frame(maxWidth: (pictureWidth ?? .infinity) >= Self.headerMinWidth ? pictureWidth : .infinity)
+            // As wide as the picture, but never narrower than its rows need.
+            .frame(maxWidth: pictureWidth.map { max($0, headerWidth(rows: headerRows)) } ?? .infinity)
 
             CameraScreen(channel: channel, showWaveform: showWaveform, mask: settings.mask(channel.role),
                          rehearsal: controller.isRehearsal,
@@ -401,17 +542,17 @@ struct CameraPanel: View {
                             .help("The picture is turned – also in the recorded file")
                     }
                 }
-                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { pictureWidth = $0 }
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: {
+                    pictureWidth = $0
+                    #if DEBUG
+                    Self.widthChanges += 1
+                    Self.lastWidths = Self.lastWidths.suffix(3) + [$0]
+                    #endif
+                }
 
             CameraInfoBar(settings: settings, role: channel.role)
                 .padding(.horizontal, Self.textInset)
                 .frame(maxWidth: pictureWidth ?? .infinity)
-
-            if settings.showCameraSetup {
-                CameraSetupFields(setup: setupBinding, locked: controller.isRecording)
-                    .padding(.horizontal, Self.textInset)
-                    .frame(maxWidth: pictureWidth.map { max($0, Self.infoMinWidth) } ?? .infinity, alignment: .leading)
-            }
 
             VStack(alignment: .leading, spacing: compact ? 4 : 8) {
                 Text(channel.format?.displayString ?? "Format: —")
@@ -429,7 +570,23 @@ struct CameraPanel: View {
             .frame(maxWidth: pictureWidth.map { max($0, Self.infoMinWidth) } ?? .infinity, alignment: .leading)
         }
         // Two cameras: A to the right of its half, B to the left – the pictures meet in the middle.
-        .frame(maxWidth: .infinity, alignment: panelAlignment)
+        .frame(minWidth: 0, maxWidth: .infinity, alignment: panelAlignment)
+        .onGeometryChange(for: Int.self) { [one = headerWidth(rows: 1), two = headerWidth(rows: 2)] in
+            $0.size.width >= one ? 1 : $0.size.width >= two ? 2 : 3
+        } action: { headerRows = $0 }
+    }
+
+    /// Width the title rows need (with their insets): camera name and picker vary, the rest is fixed.
+    private func headerWidth(rows: Int) -> CGFloat {
+        guard rows == 1 else { return rows == 2 ? 620 : 520 }
+        let name = settings.cameraNames.name(channel.role)
+        let title = settings.cameraChoices(for: channel.role).first { TakeNaming.sanitize($0.name) == name }?.title ?? name
+        let width = { (text: String, size: CGFloat) in
+            (text as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: size, weight: .bold)]).width
+        }
+        // The other camera is off: its button and "Only A records" stand in the row too.
+        let other: CGFloat = settings.twoCameras && !settings.isCameraOn(channel.role == .a ? .b : .a) ? 280 : 0
+        return 740 + width(title, 13) + width(name, 15) + other
     }
 
     private var panelAlignment: Alignment {
@@ -470,23 +627,13 @@ struct CameraPanel: View {
             })
     }
 
-    /// Camera setup for the next take (frozen value of the running take while recording).
-    private var setupBinding: Binding<CameraSetup> {
-        let role = channel.role
-        return Binding(
-            get: {
-                if let frozen = controller.recordingSlate { return frozen.setup(role) }
-                return controller.settings.slate.setup(role)
-            },
-            set: { value in
-                if role == .a { controller.settings.slate.setupA = value }
-                else { controller.settings.slate.setupB = value }
-            })
-    }
-
     static let infoMinWidth: CGFloat = 460
-    /// Below this picture width the camera buttons use the whole half of the window.
-    static let headerMinWidth: CGFloat = 620
+
+    #if DEBUG
+    /// For -layoutTestDir: changes of the picture width (a settled layout has none).
+    static var widthChanges = 0
+    static var lastWidths: [CGFloat] = []
+    #endif
 }
 
 /// Audio meter + captured / written / dropped frames – observes only the 10 Hz meters of the input.
@@ -659,16 +806,24 @@ struct CameraTitleButton: View {
 struct CameraSetupFields: View {
     @Binding var setup: CameraSetup
     var locked = false
+    /// In columns with the camera's name on the left (Record); nil: one or two rows as wide as the place (Playback).
+    var shape: Columns?
     @FocusState private var focused: Int?
+    @State private var oneRow = false
+
+    struct Columns {
+        let name: String
+        let columns: Int
+        let width: CGFloat
+    }
+
+    /// Width from which all the fields fit in one row, and the fixed height of a row.
+    private static let oneRowWidth: CGFloat = 620
+    private static let rowHeight: CGFloat = 42
 
     var body: some View {
-        // One row when the picture is wide enough, otherwise lens … tilt / filter … WB.
-        ViewThatFits(in: .horizontal) {
-            row(0..<CameraSetup.fields.count, clear: true)
-            VStack(alignment: .leading, spacing: 4) {
-                row(0..<5, clear: false)
-                row(5..<CameraSetup.fields.count, clear: true)
-            }
+        Group {
+            if let shape { grid(shape) } else { rows }
         }
         .disabled(locked)
         // Leaving a field (or ↵) adds the unit to a bare number (5600 → 5600K).
@@ -676,6 +831,26 @@ struct CameraSetupFields: View {
             if let old { complete(old) }
         }
         .help(locked ? "Camera settings are locked while recording" : "Camera settings – kept for the next takes, saved with the clip, printed in the PDF report")
+    }
+
+    private var rows: some View {
+        // One row when the picture is wide enough, otherwise lens … tilt / filter … WB.
+        // The fields lie over an empty area of a fixed height, so they never take part in the layout of the window:
+        // measuring them (ViewThatFits with 18 text fields) with every change of the meters blocked the main thread.
+        Color.clear
+            .frame(height: oneRow ? Self.rowHeight : Self.rowHeight * 2 + 4)
+            .frame(maxWidth: .infinity)
+            .overlay(alignment: .topLeading) {
+                if oneRow {
+                    row(0..<CameraSetup.fields.count, clear: true)
+                } else {
+                    VStack(alignment: .leading, spacing: 4) {
+                        row(0..<5, clear: false)
+                        row(5..<CameraSetup.fields.count, clear: true)
+                    }
+                }
+            }
+            .onGeometryChange(for: Bool.self) { $0.size.width >= Self.oneRowWidth } action: { oneRow = $0 }
     }
 
     private func complete(_ index: Int) {
@@ -687,31 +862,105 @@ struct CameraSetupFields: View {
     private func row(_ range: Range<Int>, clear: Bool) -> some View {
         HStack(alignment: .bottom, spacing: 4) {
             ForEach(Array(range), id: \.self) { index in
-                let f = CameraSetup.fields[index]
-                VStack(alignment: .leading, spacing: 2) {
-                    // Same left inset as the text inside the field, so the title sits right above the value.
-                    Text(f.1).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                        .padding(.leading, SetupFieldStyle.inset)
-                    TextField(f.2, text: Binding(get: { setup[keyPath: f.0] }, set: { setup[keyPath: f.0] = $0 }))
-                        .textFieldStyle(SetupFieldStyle())
-                        .focused($focused, equals: index)
-                        .onSubmit { complete(index) }
-                }
-                .frame(minWidth: index == 0 ? 90 : 52, maxWidth: index == 0 ? 160 : 80)
+                field(index)
+                .frame(minWidth: index == 0 ? 90 : 52, maxWidth: index == 0 ? (oneRow ? 110 : 160) : 80)
+                .frame(height: Self.rowHeight)
+                .layoutPriority(index == 0 ? 1 : 0)   // the lens first, the others share the rest – never wider than the picture
             }
-            if clear {
-                Button { setup = CameraSetup() } label: { Image(systemName: "xmark.circle") }
-                    .buttonStyle(.borderless)
-                    .help("Clear the camera settings")
-                    .disabled(locked || setup.isEmpty)
-                    .padding(.bottom, 3)
-            }
+            if clear { clearButton.padding(.bottom, 3) }
         }
+    }
+
+    private func field(_ index: Int) -> some View {
+        let f = CameraSetup.fields[index]
+        return VStack(alignment: .leading, spacing: 2) {
+            // Same left inset as the text inside the field, so the title sits right above the value.
+            Text(f.1).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                .padding(.leading, SetupFieldStyle.inset)
+            TextField(f.2, text: Binding(get: { setup[keyPath: f.0] }, set: { setup[keyPath: f.0] = $0 }))
+                .textFieldStyle(SetupFieldStyle())
+                .focused($focused, equals: index)
+                .onSubmit { complete(index) }
+        }
+    }
+
+    private var clearButton: some View {
+        Button { setup = CameraSetup() } label: { Image(systemName: "xmark.circle") }
+            .buttonStyle(.borderless)
+            .help("Clear the camera settings")
+            .disabled(locked || setup.isEmpty)
+    }
+
+    // MARK: - Columns (Record)
+
+    static let gap: CGFloat = 4
+    static let tagWidth: CGFloat = 22
+
+    private func grid(_ shape: Columns) -> some View {
+        let count = CameraSetup.fields.count
+        let rows = (count + shape.columns - 1) / shape.columns
+        let fieldWidth = (shape.width - Self.tagWidth - CGFloat(shape.columns) * Self.gap) / CGFloat(shape.columns)
+        return Color.clear
+            .frame(width: shape.width, height: CGFloat(rows) * Self.rowHeight + CGFloat(rows - 1) * Self.gap)
+            .overlay(alignment: .topLeading) {
+                HStack(alignment: .top, spacing: Self.gap) {
+                    VStack(spacing: 6) {
+                        Text(shape.name).font(.callout.weight(.heavy)).foregroundStyle(.yellow)
+                            .lineLimit(1).minimumScaleFactor(0.5)
+                        clearButton
+                    }
+                    .padding(.top, 18)
+                    .frame(width: Self.tagWidth)
+                    VStack(alignment: .leading, spacing: Self.gap) {
+                        ForEach(0..<rows, id: \.self) { r in
+                            HStack(spacing: Self.gap) {
+                                ForEach(Array(r * shape.columns..<min((r + 1) * shape.columns, count)), id: \.self) { index in
+                                    field(index).frame(width: fieldWidth, height: Self.rowHeight)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+    }
+}
+
+/// Camera settings of one camera in columns beside the slate fields on Record – not under the picture, which would
+/// get smaller. Empty place of the same width when the camera is off, so the middle stays in the middle.
+struct CameraSetupColumns: View {
+    @ObservedObject var controller: RecordingController
+    @ObservedObject var settings: AppSettings
+    let role: CameraRole
+    let columns: Int
+    let width: CGFloat
+
+    static func minWidth(_ columns: Int) -> CGFloat { width(columns, field: 56) }
+    static func maxWidth(_ columns: Int) -> CGFloat { width(columns, field: 110) }
+    private static func width(_ columns: Int, field: CGFloat) -> CGFloat {
+        CameraSetupFields.tagWidth + CGFloat(columns) * (field + CameraSetupFields.gap)
+    }
+
+    var body: some View {
+        if settings.isCameraOn(role) {
+            CameraSetupFields(setup: binding, locked: controller.isRecording,
+                              shape: .init(name: settings.cameraNames.name(role), columns: columns, width: width))
+        } else {
+            Color.clear.frame(width: width, height: 1)
+        }
+    }
+
+    /// Frozen values of the running take while recording.
+    private var binding: Binding<CameraSetup> {
+        Binding(
+            get: { (controller.recordingSlate ?? settings.slate).setup(role) },
+            set: { value in
+                if role == .a { settings.slate.setupA = value } else { settings.slate.setupB = value }
+            })
     }
 }
 
 /// Small field with a known text inset (the system rounded border field has its own).
-private struct SetupFieldStyle: TextFieldStyle {
+struct SetupFieldStyle: TextFieldStyle {
     static let inset: CGFloat = 6
 
     func _body(configuration: TextField<Self._Label>) -> some View {
