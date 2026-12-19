@@ -754,7 +754,7 @@ struct CameraInfoBar: View {
                     .foregroundStyle(.yellow)
                     .fixedSize()
                 if editable {
-                    TextField("Info – e.g. Operator: Jana Nová · Focus: Peter Kováč",
+                    TextField("Info – e.g. Operator: John Doe · Focus puller: Rebeca Doe",
                               text: Binding(get: { settings.info(role) }, set: { settings.setInfo($0, for: role) }))
                         .textFieldStyle(.plain)
                         .font(.callout)

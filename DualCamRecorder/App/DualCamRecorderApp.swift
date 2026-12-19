@@ -1134,7 +1134,7 @@ extension ContentView {
         slate.setupB.lens = "Zeiss 85mm"; slate.setupB.stop = "T2"; slate.setupB.focus = "3.2 m"
         slate.setupB.height = "1.40 m"; slate.setupB.tilt = "+10°"
         settings.slate = slate
-        settings.infoA = "Operator: Jana Nová · Focus: Petr K"
+        settings.infoA = "Operator: John Doe · Focus puller: Rebeca Doe"
         settings.infoB = "Operator: Tomas R · Focus: Eva M"
         if UserDefaults.standard.bool(forKey: "storeShotsFullScreen"),
            let window = NSApp.windows.first(where: { $0.isVisible && $0.contentView != nil }) {
