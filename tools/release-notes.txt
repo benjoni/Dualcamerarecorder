@@ -1,4 +1,5 @@
 # What is new in the next release – one line each (lines starting with # are left out).
-New name: Benjoni Video Assist – your projects, settings and license stay as they are
-New website: videoassist.benjoni.com
-New projects go to Movies › Benjoni Video Assist by default
+Larger pictures on Record: the buttons and the slate shrink first, at every window size
+Camera Settings are now beside the slate (A left, B right) instead of under the pictures
+Fixed: stutter and freezing with Camera Settings on
+Fixed: shortcuts R, P, E and Space work again after typing in a field, also on Slovak and Czech keyboards

@@ -517,13 +517,21 @@ enum LiveViewPage {
   footer .app{color:#777;font-size:12px}
   #slateBtn{background:#2a2a2a;color:#eee;border:1px solid #444;border-radius:6px;padding:4px 10px;font:600 13px -apple-system,system-ui,sans-serif}
   #slateBtn.on{background:#eee;color:#000}
-  /* Black clapperboard */
+  /* Black clapperboard – always over the whole screen */
   #board{display:none;margin:6px;background:#0a0a0a;color:#fff;border:1px solid #555;border-radius:8px;padding:12px 14px;cursor:pointer;user-select:none}
-  #board.on{display:block}
-  #board.full{position:fixed;inset:0;margin:0;border:none;border-radius:0;z-index:10;display:flex;flex-direction:column;justify-content:center;
+  #board.full{position:fixed;inset:0;margin:0;border:none;border-radius:0;z-index:10;display:flex;flex-direction:column;overflow-y:auto;
     padding:max(16px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left))}
   .sticks{height:16px;background:repeating-linear-gradient(-60deg,#fff 0 18px,#000 18px 36px);transform:rotate(-2deg);margin:2px 0 18px}
   #board.full .sticks{height:6vmin;background:repeating-linear-gradient(-60deg,#fff 0 7vmin,#000 7vmin 14vmin);margin-bottom:5vmin}
+  /* Back to the pictures: top left corner; on a phone held sideways in one row with the sticks (no height to spare) */
+  .top .sticks{flex:1}
+  /* In the middle of the screen; when the slate is higher than the screen, it starts at the top and scrolls (Back is never cut) */
+  #board > *{flex-shrink:0}
+  #board.full .top{margin-top:auto}
+  #board.full #claps{margin-bottom:auto}
+  #backBtn{position:absolute;top:max(12px,env(safe-area-inset-top));left:max(16px,env(safe-area-inset-left));z-index:1;
+    background:#2a2a2a;color:#fff;border:1px solid #555;border-radius:10px;min-height:44px;padding:0 18px 0 14px;
+    font:700 18px -apple-system,system-ui,sans-serif}
   .brow{display:flex;justify-content:space-between;gap:12px;align-items:baseline}
   .prod{font-weight:800;font-size:16px;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   /* Production as big as the scene number (made smaller only when the name does not fit the width) */
@@ -589,8 +597,18 @@ enum LiveViewPage {
   @media (orientation: landscape){
     #board.full .big .cell .v{font-size:min(19vmin,13vw)}
     #board.full .big{margin:1.5vmin 0 1vmin}
-    #board.full .sticks{margin-bottom:3vmin}
+    .top{display:flex;align-items:center;gap:20px;margin-bottom:1.5vmin}
+    #backBtn{position:static;flex:none;min-height:40px}
+    #board.full .sticks{margin:0}
     #board.full #claps{margin-top:2vmin}
+  }
+  /* Phone held sideways with the browser's bars: no height to spare */
+  @media (orientation: landscape) and (max-height: 400px){
+    #board.full{padding-top:8px;padding-bottom:8px}
+    #board.full #claps{margin-top:1.5vmin}
+    .clap{padding-top:1vmin;padding-bottom:1vmin}
+    #board.full .hint{display:none}
+    #backBtn{min-height:34px}
   }
 </style>
 </head><body>
@@ -598,7 +616,7 @@ enum LiveViewPage {
 <div id="offline">Connection to the Mac lost – retrying…</div>
 <div id="slate"></div>
 <div id="board">
-  <div class="sticks"></div>
+  <div class="top"><button id="backBtn" type="button">‹ Back</button><div class="sticks"></div></div>
   <div class="head">
     <div class="title" id="bProd">PRODUCTION</div>
     <div class="tags">
@@ -621,7 +639,7 @@ enum LiveViewPage {
     <div class="cell"><div class="t">DATE</div><div class="v" id="bDate"></div></div>
   </div>
   <div class="note" id="bNote"></div>
-  <div class="hint" id="bHint">Tap the slate for full screen</div>
+  <div class="hint" id="bHint">Tap to close</div>
   <div id="claps">
     <button class="clap" id="clapAll" type="button">CLAP</button>
     <button class="clap one" id="clapA" type="button">CLAP A</button>
@@ -684,21 +702,18 @@ async function status(){
   }
   setTimeout(status, 1000);
 }
-// Black slate: the Slate button shows / hides it (remembered on this phone), a tap on it toggles full screen.
+// Black slate: the Slate button opens it over the whole screen, a tap on it closes it (remembered on this phone).
 const board = document.getElementById('board');
 const slateBtn = document.getElementById('slateBtn');
 function setBoard(on){
-  board.classList.toggle('on', on);
+  board.classList.toggle('full', on);
   slateBtn.classList.toggle('on', on);
-  if (!on) {
-    board.classList.remove('full'); browserFullScreen(false);
-    const hint = document.getElementById('bHint');
-    hint.classList.remove('tip'); hint.textContent = 'Tap the slate for full screen';
-  }
   fitTitle();
   try { localStorage.setItem('dcrSlate', on ? '1' : '0'); } catch (e) {}
 }
-slateBtn.onclick = () => setBoard(!board.classList.contains('on'));
+slateBtn.onclick = () => { browserFullScreen(true); setBoard(true); };
+// The Back button lies on the slate, so its tap closes it here too.
+board.onclick = () => { browserFullScreen(false); setBoard(false); };
 // Full-screen slate also asks the browser for full screen, so its address bar and menus are gone
 // (Android, iPad; on iPhone Safari only a page opened from the Home Screen icon has no bars).
 function browserFullScreen(on){
@@ -713,36 +728,28 @@ function browserFullScreen(on){
     }
   } catch (e) {}
 }
-// Leaving the browser's full screen (back gesture, Esc) also closes the full-screen slate.
+// Leaving the browser's full screen (back gesture, Esc) also closes the slate – but not when the browser left it only
+// to ask for a new scene / shot / take.
+let askedAt = -10000;
+function tell(text){ askedAt = Infinity; alert(text); askedAt = performance.now(); }
 function fullScreenChanged(){
-  if (!(document.fullscreenElement || document.webkitFullscreenElement) && board.classList.contains('full')) {
-    board.classList.remove('full');
-    fitTitle();
-    document.getElementById('bHint').textContent = 'Tap the slate for full screen';
-  }
+  if (!(document.fullscreenElement || document.webkitFullscreenElement) && performance.now() - askedAt > 1000) setBoard(false);
 }
 document.addEventListener('fullscreenchange', fullScreenChanged);
 document.addEventListener('webkitfullscreenchange', fullScreenChanged);
-board.onclick = () => {
-  const full = !board.classList.contains('full');
-  browserFullScreen(full);
-  board.classList.toggle('full', full);
-  fitTitle();
-  const hint = document.getElementById('bHint');
-  hint.classList.toggle('tip', full && iPhoneSafari);
-  hint.textContent = full
-    ? (iPhoneSafari ? 'Tap to close · Without Safari\'s bars: Share → Add to Home Screen, then open the icon'
-                    : 'Tap to close full screen')
-    : 'Tap the slate for full screen';
-};
 // iPhone Safari has no full screen for pages – only a page opened from the Home Screen icon has no bars.
 const iPhoneSafari = /iPhone|iPod/.test(navigator.userAgent) && !navigator.standalone
   && !(window.matchMedia && matchMedia('(display-mode: standalone)').matches);
 // Crew code (view only): no Slate button and no black slate – the slate line in the header is enough.
 if (__CAN_EDIT__) {
+  if (iPhoneSafari) {
+    const hint = document.getElementById('bHint');
+    hint.classList.add('tip');
+    hint.textContent = 'Tap to close · Without Safari\'s bars: Share → Add to Home Screen, then open the icon';
+  }
   try { setBoard(localStorage.getItem('dcrSlate') === '1'); } catch (e) {}
 } else {
-  slateBtn.remove();   // the black slate stays hidden (it is shown only with the class "on")
+  slateBtn.remove();   // the black slate stays hidden (it is shown only with the class "full")
   if (iPhoneSafari) document.getElementById('homeTip').style.display = 'block';
 }
 
@@ -760,14 +767,15 @@ function beep(atSeconds, freq, seconds){
 // name stays big on the screen during the countdown and the flash, so the editor sees which one it was.
 let camNames = {A: 'A', B: 'B'}, cards = {A: '', B: ''}, recording = false;
 // On the full-screen slate a tap on scene / shot / take / a card changes it (the script); not while recording.
-// On the small slate a tap only opens full screen. A new scene or shot starts again at take 1 (as in the app).
+// A new scene or shot starts again at take 1 (as in the app).
 let board_ = {};
 async function editField(field, title, ev){
-  if (!board.classList.contains('full')) return;   // the tap opens full screen instead
   ev.stopPropagation();
-  if (recording) { alert('The slate cannot be changed while recording.'); return; }
+  if (recording) { tell('The slate cannot be changed while recording.'); return; }
   const current = field === 'cardA' ? cards.A : field === 'cardB' ? cards.B : String(board_[field] ?? '');
+  askedAt = Infinity;
   const v = prompt(title, current);
+  askedAt = performance.now();
   if (v === null) return;
   try {
     const r = await fetch('/slate?k=' + k + '&f=' + field + '&v=' + encodeURIComponent(v.trim()), {method:'POST', cache:'no-store'});
@@ -779,9 +787,9 @@ async function editField(field, title, ev){
       if (field === 'cardB') cards.B = v.trim();
       fitTitle();
     }
-    else if (recording) alert('The slate cannot be changed while recording.');
-    else alert(field === 'take' ? 'Take must be a number 1–999.' : 'Could not change it.');
-  } catch (e) { alert('No connection to the Mac.'); }
+    else if (recording) tell('The slate cannot be changed while recording.');
+    else tell(field === 'take' ? 'Take must be a number 1–999.' : 'Could not change it.');
+  } catch (e) { tell('No connection to the Mac.'); }
 }
 const editable = [['bEp', 'episode', () => 'Episode'], ['bScene', 'scene', () => 'Scene'], ['bShot', 'shot', () => 'Shot'], ['bTake', 'take', () => 'Take'],
                   ['bCardACell', 'cardA', () => 'Card number – camera ' + camNames.A],
@@ -832,16 +840,15 @@ function clap(cam){
 // INT → EXT → INT/EXT → not set, DAY → NIGHT → DUSK → not set (the values of the app's slate).
 const tagOrder = {location: ['INT', 'EXT', 'INT/EXT', ''], time: ['DAY', 'NIGHT', 'DUSK', '']};
 async function cycleTag(field, ev){
-  if (!board.classList.contains('full')) return;   // the tap opens full screen instead
   ev.stopPropagation();
-  if (recording) { alert('The slate cannot be changed while recording.'); return; }
+  if (recording) { tell('The slate cannot be changed while recording.'); return; }
   const order = tagOrder[field];
   const next = order[(order.indexOf(board_[field] || '') + 1) % order.length];
   try {
     const r = await fetch('/slate?k=' + k + '&f=' + field + '&v=' + encodeURIComponent(next), {method:'POST', cache:'no-store'});
     if (r.ok) { board_[field] = next; fillBoard(board_); }
-    else alert(recording ? 'The slate cannot be changed while recording.' : 'Could not change it.');
-  } catch (e) { alert('No connection to the Mac.'); }
+    else tell(recording ? 'The slate cannot be changed while recording.' : 'Could not change it.');
+  } catch (e) { tell('No connection to the Mac.'); }
 }
 function fillBoard(b){
   if (!b) return;
