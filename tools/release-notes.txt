@@ -1,4 +1,6 @@
 # What is new in the next release – one line each (lines starting with # are left out).
+Slate on the phone: the Slate button opens the full-screen slate at once, and ‹ Back returns to the pictures
+Fixed: the slate on a phone held sideways is no longer cut at the top and bottom
 Larger pictures on Record: the buttons and the slate shrink first, at every window size
 Camera Settings are now beside the slate (A left, B right) instead of under the pictures
 Fixed: stutter and freezing with Camera Settings on
