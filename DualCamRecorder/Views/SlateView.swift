@@ -311,6 +311,8 @@ struct SlatePanel: View {
     @ObservedObject var controller: RecordingController
     @ObservedObject var settings: AppSettings
     var density = RecordDensity.large
+    /// How much the two rows of fields may grow into the free room under them (1 = smallest).
+    var roomScale: CGFloat = 1
     /// Lower window: small fields, the hint only as a tooltip.
     private var compact: Bool { density != .large }
     /// Two rows of small fields: lowest window, or a narrow one where the camera settings need the room.
@@ -340,76 +342,151 @@ struct SlatePanel: View {
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .onValueChange(of: width) { _, _ in fit() }
         .onValueChange(of: mini) { _, _ in fit() }
+        .onValueChange(of: roomScale) { _, _ in fit() }
         .onAppear { fit() }
     }
 
     @State private var width: CGFloat = 0
 
+    /// Width of the two rows of fields at scale 1.
+    private var miniWidth: CGFloat { settings.episodes ? 625 : 610 }
+    /// As large as the height allows, but never wider than the place (beside the camera settings).
+    private var scale: CGFloat {
+        guard mini, width > 0 else { return 1 }
+        let sides = settings.showCameraSetup ? 2 * (CameraSetupColumns.minWidth(columns) + Self.gap) : 0
+        return max(1, min(roomScale, (width - sides) / miniWidth))
+    }
+
     /// Camera settings as wide as the room beside the slate fields; in a low and wide window five columns (two rows).
     private func fit() {
         guard width > 0 else { return }
-        let slate: CGFloat = mini ? (settings.episodes ? 625 : 610) : 720
-        let room = (width - slate) / 2 - Self.gap
+        let slate: CGFloat = mini ? miniWidth : 720
+        var room = (width - slate) / 2 - Self.gap
         columns = room >= CameraSetupColumns.minWidth(5) ? 5 : 3
         let shown = mini ? columns : 3
+        room -= slate * (scale - 1) / 2   // the larger fields take their part
         setupWidth = min(max(room, CameraSetupColumns.minWidth(shown)), CameraSetupColumns.maxWidth(shown))
     }
 
     /// Lowest window: everything in two rows, as high as two rows of the camera settings.
     private var miniFields: some View {
-        VStack(spacing: 4) {
-            HStack(alignment: .bottom, spacing: 8) {
+        VStack(spacing: 4 * scale) {
+            HStack(alignment: .bottom, spacing: 8 * scale) {
                 Group {
-                    if settings.episodes { small("Ep.", Binding(get: { slate.episode }, set: { controller.setSlateEpisode($0) })).frame(width: 46) }
-                    small("Scene", Binding(get: { slate.scene }, set: { controller.setSlateScene($0) })).frame(width: 58)
-                    small("Shot", Binding(get: { slate.shot }, set: { controller.setSlateShot($0) })).frame(width: 58)
+                    if settings.episodes { small("Ep.", Binding(get: { slate.episode }, set: { controller.setSlateEpisode($0) })).frame(width: 46 * scale) }
+                    small("Scene", Binding(get: { slate.scene }, set: { controller.setSlateScene($0) })).frame(width: 58 * scale)
+                    small("Shot", Binding(get: { slate.shot }, set: { controller.setSlateShot($0) })).frame(width: 58 * scale)
                     titled("Take") {
-                        HStack(spacing: 2) {
-                            TextField("", value: $settings.slate.take, format: .number).textFieldStyle(SetupFieldStyle()).frame(width: 42)
+                        HStack(spacing: 2 * scale) {
+                            TextField("", value: $settings.slate.take, format: .number).textFieldStyle(SetupFieldStyle(scale: scale)).frame(width: 42 * scale)
                             Stepper("", value: $settings.slate.take, in: 1...999).labelsHidden()
+                                .controlSize(controlSize)
+                                .frame(height: 24 * scale)   // never higher than the field: the titles stay level
                         }
                     }
-                    Picker("", selection: $settings.slate.location) {
-                        ForEach(SlateInfo.Location.allCases) { Text($0.title).tag($0) }
-                    }
-                    .labelsHidden().fixedSize()
-                    Picker("", selection: $settings.slate.timeOfDay) {
-                        ForEach(SlateInfo.TimeOfDay.allCases) { Text($0.title).tag($0) }
-                    }
-                    .labelsHidden().fixedSize()
-                    Toggle("MOS", isOn: $settings.slate.mos).toggleStyle(.button).help("Without sound")
+                    if scale > 1 { largeChoices } else { choices }
                 }
                 .disabled(controller.slateLocked)
-                Toggle(isOn: $settings.slate.good) { Image(systemName: settings.slate.good ? "star.fill" : "star") }
-                    .toggleStyle(.button).help("Good (circled) take")
-                Toggle(isOn: $settings.showCameraSetup) { Image(systemName: "camera.aperture") }
-                    .toggleStyle(.button).help("Camera Settings: lens, stop, distance, height, tilt … of both cameras beside the slate")
+                if scale > 1 {
+                    largeToggle($settings.slate.good, width: 40) { Image(systemName: settings.slate.good ? "star.fill" : "star") }
+                        .help("Good (circled) take")
+                    largeToggle($settings.showCameraSetup, width: 40) { Image(systemName: "camera.aperture") }
+                        .help(Self.setupHint)
+                } else {
+                    Toggle(isOn: $settings.slate.good) { Image(systemName: settings.slate.good ? "star.fill" : "star") }
+                        .toggleStyle(.button).help("Good (circled) take")
+                    Toggle(isOn: $settings.showCameraSetup) { Image(systemName: "camera.aperture") }
+                        .toggleStyle(.button).help(Self.setupHint)
+                }
             }
-            HStack(alignment: .bottom, spacing: 8) {
+            HStack(alignment: .bottom, spacing: 8 * scale) {
                 Group {
                     small("Production", $settings.slate.production)
                     small("Director", $settings.slate.director)
                     small("DoP", $settings.slate.cameraOperator)
-                    small("Day", $settings.slate.shootingDay).frame(maxWidth: 70)
+                    small("Day", $settings.slate.shootingDay).frame(maxWidth: 70 * scale)
                 }
                 .disabled(controller.slateLocked)
-                small("Note", $settings.slate.note).layoutPriority(1).frame(minWidth: 130)
+                small("Note", $settings.slate.note).layoutPriority(1).frame(minWidth: 130 * scale)
             }
-            .frame(maxWidth: 900)
+            .frame(maxWidth: 900 * scale)
         }
         .help(slateHint)
+    }
+
+    private static let setupHint = "Camera Settings: lens, stop, distance, height, tilt … of both cameras beside the slate"
+
+    private var controlSize: ControlSize { scale >= 1.6 ? .extraLarge : scale >= 1.3 ? .large : .regular }
+
+    /// EXT / DAY / MOS as system controls (smallest size).
+    @ViewBuilder
+    private var choices: some View {
+        Picker("", selection: $settings.slate.location) {
+            ForEach(SlateInfo.Location.allCases) { Text($0.title).tag($0) }
+        }
+        .labelsHidden().fixedSize()
+        Picker("", selection: $settings.slate.timeOfDay) {
+            ForEach(SlateInfo.TimeOfDay.allCases) { Text($0.title).tag($0) }
+        }
+        .labelsHidden().fixedSize()
+        Toggle("MOS", isOn: $settings.slate.mos).toggleStyle(.button).help("Without sound")
+    }
+
+    /// The same drawn like the fields next to them – system controls do not come in every size.
+    @ViewBuilder
+    private var largeChoices: some View {
+        largeMenu(settings.slate.location.title) {
+            Picker("", selection: $settings.slate.location) {
+                ForEach(SlateInfo.Location.allCases) { Text($0.title).tag($0) }
+            }
+        }
+        largeMenu(settings.slate.timeOfDay.title) {
+            Picker("", selection: $settings.slate.timeOfDay) {
+                ForEach(SlateInfo.TimeOfDay.allCases) { Text($0.title).tag($0) }
+            }
+        }
+        largeToggle($settings.slate.mos, width: 52) { Text("MOS") }.help("Without sound")
+    }
+
+    private func largeMenu<Items: View>(_ title: String, @ViewBuilder items: () -> Items) -> some View {
+        Menu {
+            items().pickerStyle(.inline).labelsHidden()
+        } label: {
+            HStack(spacing: 4 * scale) {
+                Text(title).lineLimit(1)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.up.chevron.down").font(.system(size: 9 * scale))
+            }
+            .font(.system(size: 12 * scale))
+            .padding(.horizontal, 8 * scale)
+            .frame(width: 90 * scale, height: 24 * scale)
+            .background(RoundedRectangle(cornerRadius: 5).fill(Color.gray.opacity(0.15)))
+            .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(Color.gray.opacity(0.35)))
+            .contentShape(RoundedRectangle(cornerRadius: 5))
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .fixedSize()
+    }
+
+    private func largeToggle<Title: View>(_ isOn: Binding<Bool>, width: CGFloat, @ViewBuilder label: () -> Title) -> some View {
+        Toggle(isOn: isOn) { label().font(.system(size: 12 * scale)) }
+            .toggleStyle(SegmentToggleStyle(width: width * scale, height: 24 * scale))
+            .background(RoundedRectangle(cornerRadius: 6).fill(Color.gray.opacity(0.2)))
     }
 
     /// Frozen values of the running take while recording.
     private var slate: SlateInfo { controller.recordingSlate ?? settings.slate }
 
     private func small(_ title: String, _ text: Binding<String>) -> some View {
-        titled(title) { TextField(title, text: text).textFieldStyle(SetupFieldStyle()) }
+        titled(title) { TextField(title, text: text).textFieldStyle(SetupFieldStyle(scale: scale)) }
     }
 
     private func titled<Field: View>(_ title: String, @ViewBuilder _ field: () -> Field) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(title).font(.caption).foregroundStyle(.secondary).lineLimit(1).padding(.leading, SetupFieldStyle.inset)
+            Text(title).font(scale == 1 ? .caption : .system(size: 10 * min(scale, 1.4))).foregroundStyle(.secondary).lineLimit(1)
+                .padding(.leading, SetupFieldStyle.inset * scale)
             field()
         }
     }

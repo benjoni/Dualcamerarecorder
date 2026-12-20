@@ -1662,6 +1662,29 @@ extension ContentView {
         model.open(entry)
         await sleep(3)
         guard let window = NSApp.windows.first(where: { $0.isVisible && $0.title == "Layout" }) else { exit(3) }
+        // -layoutTestSizes 1920x1080,1700x1000: only pictures of these sizes, without / with the camera settings.
+        if let sizes = UserDefaults.standard.string(forKey: "layoutTestSizes") {
+            for setup in [false, true] {
+                settings.showCameraSetup = setup
+                for text in sizes.split(separator: ",") {
+                    let n = text.split(separator: "x").compactMap { Double($0) }
+                    guard n.count == 2 else { continue }
+                    window.setFrame(NSRect(x: 0, y: 0, width: n[0], height: n[1]), display: true)
+                    await sleep(1)
+                    let changes = CameraPanel.widthChanges
+                    await sleep(0.5)
+                    log.append(String(format: "setup %@ %@: window %.0f x %.0f, picture %.0f of %.0f, width changes %d", setup ? "on " : "off", "\(text)",
+                                      window.frame.width, window.frame.height, CameraPanel.lastWidths.last ?? 0,
+                                      (window.frame.width - RecordView.pictureGap) / 2, CameraPanel.widthChanges - changes))
+                    if let view = window.contentView, let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
+                        view.cacheDisplay(in: view.bounds, to: rep)
+                        try? rep.representation(using: .png, properties: [:])?.write(to: out.appendingPathComponent("size\(text)\(setup ? "setup" : "").png"))
+                    }
+                }
+            }
+            try? log.joined(separator: "\n").write(to: out.appendingPathComponent("result.txt"), atomically: true, encoding: .utf8)
+            exit(0)
+        }
         func cpu() -> Double {
             var info = thread_basic_info()
             var count = mach_msg_type_number_t(MemoryLayout<thread_basic_info>.size / MemoryLayout<integer_t>.size)

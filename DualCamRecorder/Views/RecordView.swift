@@ -18,6 +18,16 @@ enum RecordDensity {
         let room = size.height - picture - titles
         return room >= 672 ? .large : room >= 510 ? .small : .mini
     }
+
+    /// Size of the two-row slate (1 = smallest): it grows into the room that stays free under it, so the pictures and
+    /// the row with REC keep their place. In steps, so resizing the window does not lay it out again for every point.
+    static func slateScale(_ size: CGSize, cameras: Int) -> CGFloat {
+        guard fitting(size, cameras: cameras) == .mini else { return 1 }
+        let panel = (size.width - RecordView.pictureGap) / CGFloat(cameras)
+        // 285: everything else under the pictures, with an error line and some air; 81: the slate at 1.
+        let free = size.height - panel * 9 / 16 - (panel < 830 ? 34 : 0) - 285
+        return min(1.8, max(1, (free / 81 * 20).rounded(.down) / 20))
+    }
 }
 
 struct RecordView: View {
@@ -28,6 +38,7 @@ struct RecordView: View {
     var screensOnly = false
     /// Size of everything that is not a picture: the largest one that still leaves the pictures their full width.
     @State private var density = RecordDensity.small
+    @State private var slateScale: CGFloat = 1
     private var compact: Bool { density != .large }
     private var mini: Bool { density == .mini }
     /// Width for the buttons and the timer.
@@ -119,7 +130,7 @@ struct RecordView: View {
             Divider()
             transportBar
             Divider()
-            SlatePanel(controller: controller, settings: settings, density: density)
+            SlatePanel(controller: controller, settings: settings, density: density, roomScale: slateScale)
                 .tourAnchor(.slate)
             Divider()
             if mini { filesAndDiskLine } else { filesAndDisk }
@@ -140,6 +151,9 @@ struct RecordView: View {
         .onGeometryChange(for: RecordDensity.self) { [cameras = settings.isCameraOn(.a) && settings.isCameraOn(.b) ? 2 : 1] in
             RecordDensity.fitting($0.size, cameras: cameras)
         } action: { density = $0 }
+        .onGeometryChange(for: CGFloat.self) { [cameras = settings.isCameraOn(.a) && settings.isCameraOn(.b) ? 2 : 1] in
+            RecordDensity.slateScale($0.size, cameras: cameras)
+        } action: { slateScale = $0 }
     }
 
     /// REC/STOP, IN and OUT side by side with the same height; timer and IN/OUT times below.
@@ -962,13 +976,15 @@ struct CameraSetupColumns: View {
 /// Small field with a known text inset (the system rounded border field has its own).
 struct SetupFieldStyle: TextFieldStyle {
     static let inset: CGFloat = 6
+    /// Larger field with larger text (the slate in a window with room under it).
+    var scale: CGFloat = 1
 
     func _body(configuration: TextField<Self._Label>) -> some View {
         configuration
             .textFieldStyle(.plain)
-            .font(.callout)
-            .padding(.horizontal, Self.inset)
-            .frame(height: 24)
+            .font(scale == 1 ? .callout : .system(size: 12 * scale))
+            .padding(.horizontal, Self.inset * scale)
+            .frame(height: 24 * scale)
             .background(RoundedRectangle(cornerRadius: 5).fill(Color.gray.opacity(0.15)))
             .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(Color.gray.opacity(0.35)))
     }
