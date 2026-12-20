@@ -1,4 +1,7 @@
 # What is new in the next release – one line each (lines starting with # are left out).
+Edit: hold Shift and drag a cut to move it – one clip gets longer, the other shorter, the length of the edit stays
+Edit: larger picture, the controls are in one row in a wide window
+Larger slate on Record when there is free room under it
 Slate on the phone: the Slate button opens the full-screen slate at once, and ‹ Back returns to the pictures
 Fixed: the slate on a phone held sideways is no longer cut at the top and bottom
 Larger pictures on Record: the buttons and the slate shrink first, at every window size

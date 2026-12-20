@@ -1,8 +1,11 @@
 {
   "version": "1.0",
-  "build": 22,
-  "url": "https://videoassist.benjoni.com/download/BenjoniVideoAssist-1.0-22.zip",
+  "build": 25,
+  "url": "https://videoassist.benjoni.com/download/BenjoniVideoAssist-1.0-25.zip",
   "notes": [
+    "Edit: hold Shift and drag a cut to move it – one clip gets longer, the other shorter, the length of the edit stays",
+    "Edit: larger picture, the controls are in one row in a wide window",
+    "Larger slate on Record when there is free room under it",
     "Slate on the phone: the Slate button opens the full-screen slate at once, and ‹ Back returns to the pictures",
     "Fixed: the slate on a phone held sideways is no longer cut at the top and bottom",
     "Larger pictures on Record: the buttons and the slate shrink first, at every window size",
@@ -10,5 +13,5 @@
     "Fixed: stutter and freezing with Camera Settings on",
     "Fixed: shortcuts R, P, E and Space work again after typing in a field, also on Slovak and Czech keyboards"
   ],
-  "date": "2026-12-19"
+  "date": "2026-12-20"
 }
