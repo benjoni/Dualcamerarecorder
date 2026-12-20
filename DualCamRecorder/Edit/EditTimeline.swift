@@ -290,6 +290,24 @@ final class EditTimeline: ObservableObject {
         segments[i] = s
     }
 
+    /// Moves the cut between the piece at `index` and the next one: one gets longer by what the other gets shorter, so
+    /// the whole edit keeps its length. `outPoint` / `inPoint`: OUT and IN at the cut when the drag began. Stops where
+    /// one of the clips ends or a piece would be shorter than `minimumLength`. No Undo step – call beginChange() first.
+    func roll(cutAfter index: Int, outPoint: Double, inPoint: Double, by delta: Double) {
+        guard segments.indices.contains(index), segments.indices.contains(index + 1) else { return }
+        var left = segments[index], right = segments[index + 1]
+        let earliest = min(0, max(left.inPoint + Self.minimumLength - outPoint, -inPoint))
+        let latest = max(0, min(left.clipDuration - outPoint, right.outPoint - Self.minimumLength - inPoint))
+        let d = min(max(delta, earliest), latest)
+        left.outPoint = outPoint + d
+        right.inPoint = inPoint + d
+        guard left != segments[index] || right != segments[index + 1] else { return }
+        var new = segments
+        new[index] = left
+        new[index + 1] = right
+        segments = new   // both at once: the length never changes in between
+    }
+
     /// Writes EDIT.JSON after a drag has finished.
     func commit() { save() }
 }

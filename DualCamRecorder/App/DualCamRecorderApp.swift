@@ -519,6 +519,8 @@ struct ContentView: View {
         .task { await runShortcutsTestIfRequested() }
         .task { await runFocusTestIfRequested() }
         .task { await runLayoutTestIfRequested() }
+        .task { await runEditLayoutTestIfRequested() }
+        .task { await runEditRollTestIfRequested() }
         .task { await runMarksAudioTestIfRequested() }
         .task { runLicenseImportTestIfRequested() }
         .task { await runPlaybackEndTestIfRequested() }
@@ -1761,6 +1763,154 @@ extension ContentView {
                 if !one { model.recorder.toggleRecording(); for _ in 0..<100 where model.recorder.isRecording { await sleep(0.1) } }
             }
         }
+        try? log.joined(separator: "\n").write(to: out.appendingPathComponent("result.txt"), atomically: true, encoding: .utf8)
+        exit(0)
+    }
+
+    /// Debug only: `-editLayoutTestDir <folder>` records two takes with simulated inputs, saves pictures of Edit in
+    /// several window sizes – empty timeline, pieces, a selected piece, with and without the lists; quits.
+    @MainActor
+    func runEditLayoutTestIfRequested() async {
+        let args = UserDefaults.standard
+        guard let dir = args.string(forKey: "editLayoutTestDir") else { return }
+        let out = URL(fileURLWithPath: dir)
+        func sleep(_ s: Double) async { try? await Task.sleep(nanoseconds: UInt64(s * 1_000_000_000)) }
+        await sleep(2)
+        settings.deviceA = AppSettings.simulatedDeviceID
+        settings.deviceB = AppSettings.simulatedDeviceID
+        settings.cameraTrigger = .off
+        settings.slate.scene = "12A"; settings.slate.shot = "3"
+        guard let entry = try? projects.create(name: "EditLayout", director: "", dop: "", notes: "", location: out) else { exit(2) }
+        model.open(entry)
+        await sleep(3)
+        guard let window = NSApp.windows.first(where: { $0.isVisible && $0.title == "EditLayout" }), let view = window.contentView else { exit(3) }
+        for _ in 0..<2 {
+            model.recorder.toggleRecording(); await sleep(3)
+            model.recorder.toggleRecording()
+            for _ in 0..<100 where model.recorder.isRecording { await sleep(0.1) }
+            await sleep(1)
+        }
+        tab = 2
+        for filled in [false, true] {
+            if filled {
+                for take in model.library.takes.sorted(by: { $0.number < $1.number }) {
+                    for role in CameraRole.allCases {
+                        model.timeline.append(TimelineSegment(take: take.number, camera: role, fileA: take.camA?.lastPathComponent,
+                                                              fileB: take.camB?.lastPathComponent, inPoint: 0.2, outPoint: 2.2, clipDuration: 3,
+                                                              label: [take.name, take.slate?.shortLabel].compactMap { $0 }.joined(separator: " · ")))
+                    }
+                }
+            }
+            for lists in [false, true] {
+                args.set(lists, forKey: "editShowClips"); args.set(lists, forKey: "editShowSequences")
+                for size in [NSSize(width: 1920, height: 1080), NSSize(width: 1487, height: 900), NSSize(width: 1100, height: 752)] {
+                    window.setFrame(NSRect(origin: .zero, size: size), display: true)
+                    await sleep(1.5)
+                    for clicked in filled ? [false, true] : [false] {
+                        NotificationCenter.default.post(name: EditView.testSelect, object: clicked ? window : nil)
+                        await sleep(0.7)
+                        guard let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { continue }
+                        view.cacheDisplay(in: view.bounds, to: rep)
+                        try? rep.representation(using: .png, properties: [:])?.write(to: out.appendingPathComponent(
+                            "size\(Int(size.width))\(filled ? clicked ? "-clicked" : "-pieces" : "-empty")\(lists ? "-lists" : "").png"))
+                    }
+                }
+            }
+        }
+        exit(0)
+    }
+
+    /// Debug only: `-editRollTestDir <folder>` records a take with simulated inputs and drags the edges of three pieces
+    /// with and without ⇧ (mouse events sent to the window); writes result.txt; quits.
+    @MainActor
+    func runEditRollTestIfRequested() async {
+        let args = UserDefaults.standard
+        guard let dir = args.string(forKey: "editRollTestDir") else { return }
+        let out = URL(fileURLWithPath: dir)
+        var log: [String] = []
+        func sleep(_ s: Double) async { try? await Task.sleep(nanoseconds: UInt64(s * 1_000_000_000)) }
+        await sleep(2)
+        settings.deviceA = AppSettings.simulatedDeviceID
+        settings.deviceB = AppSettings.simulatedDeviceID
+        settings.cameraTrigger = .off
+        guard let entry = try? projects.create(name: "EditRoll", director: "", dop: "", notes: "", location: out) else { exit(2) }
+        model.open(entry)
+        await sleep(3)
+        guard let window = NSApp.windows.first(where: { $0.isVisible && $0.title == "EditRoll" }), let view = window.contentView else { exit(3) }
+        model.recorder.toggleRecording(); await sleep(5)
+        model.recorder.toggleRecording()
+        for _ in 0..<100 where model.recorder.isRecording { await sleep(0.1) }
+        await sleep(1)
+        args.set(false, forKey: "editShowClips"); args.set(false, forKey: "editShowSequences")
+        tab = 2
+        window.setFrame(NSRect(x: 0, y: 0, width: 1920, height: 1080), display: true)
+        model.library.setFolder(settings.playbackFolderURL)
+        for _ in 0..<100 where model.library.takes.isEmpty { await sleep(0.1) }
+        guard let take = model.library.takes.first else { exit(4) }
+        let t = model.timeline
+        for role in [CameraRole.a, .b, .a] {
+            t.append(TimelineSegment(take: take.number, camera: role, fileA: take.camA?.lastPathComponent, fileB: take.camB?.lastPathComponent,
+                                     inPoint: 1, outPoint: 3, clipDuration: 4, label: take.name))
+        }
+        await sleep(2)
+        func state() -> String {
+            t.segments.map { String(format: "%.2f-%.2f", $0.inPoint, $0.outPoint) }.joined(separator: " | ") + String(format: "  total %.4f", t.totalDuration)
+        }
+        func check(_ name: String, _ expected: [(Double, Double)]) {
+            let ok = expected.count == t.segments.count && zip(expected, t.segments).allSatisfy { abs($0.0.0 - $0.1.inPoint) < 0.045 && abs($0.0.1 - $0.1.outPoint) < 0.045 }
+            log.append("\(ok ? "OK  " : "FAIL") \(name): \(state())")
+            try? log.joined(separator: "\n").write(to: out.appendingPathComponent("result.txt"), atomically: true, encoding: .utf8)
+        }
+        /// Drags from just left (-4) / right (+4) of the start of piece `cut` by `seconds`.
+        func drag(cut: Int, side: CGFloat, seconds: Double, shift: Bool, picture: String? = nil) async {
+            let pps = CGFloat(Double(view.bounds.width - 32 - 24) / max(1, t.totalDuration))
+            let edges = t.starts + [t.totalDuration]
+            guard edges.indices.contains(cut) else { log.append("FAIL no cut \(cut)"); return }
+            let from = NSPoint(x: 16 + CGFloat(edges[cut]) * pps + side, y: 130)
+            func send(_ type: NSEvent.EventType, _ dx: CGFloat) async {
+                guard let e = NSEvent.mouseEvent(with: type, location: NSPoint(x: from.x + dx, y: from.y), modifierFlags: shift ? .shift : [],
+                                                 timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                                                 context: nil, eventNumber: 0, clickCount: 1, pressure: 1) else { return }
+                NSApp.postEvent(e, atStart: false)
+                await sleep(0.06)
+            }
+            // A window in the background does not get the first click: another app may have come to the front.
+            for _ in 0..<50 where !(NSApp.isActive && window.isKeyWindow) {
+                NSApp.activate(ignoringOtherApps: true); window.makeKeyAndOrderFront(nil); await sleep(0.1)
+            }
+            await send(.leftMouseDown, 0)
+            for i in 1...10 { await send(.leftMouseDragged, CGFloat(seconds) * pps * CGFloat(i) / 10) }
+            if let picture, let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
+                view.cacheDisplay(in: view.bounds, to: rep)
+                try? rep.representation(using: .png, properties: [:])?.write(to: out.appendingPathComponent(picture))
+            }
+            await send(.leftMouseUp, CGFloat(seconds) * pps)
+            await sleep(0.6)
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
+        await sleep(0.5)
+        check("start", [(1, 3), (1, 3), (1, 3)])
+        await drag(cut: 1, side: -4, seconds: 0.5, shift: true, picture: "size-roll.png")
+        check("shift, left side of cut 1, +0.5 s", [(1, 3.5), (1.5, 3), (1, 3)])
+        await drag(cut: 1, side: 4, seconds: -1, shift: true)
+        check("shift, right side of cut 1, -1 s", [(1, 2.5), (0.5, 3), (1, 3)])
+        await drag(cut: 2, side: -4, seconds: 3, shift: true)
+        check("shift, cut 2, +3 s: stops at the end of the clip", [(1, 2.5), (0.5, 4), (2, 3)])
+        await drag(cut: 2, side: 4, seconds: -5, shift: true)
+        check("shift, cut 2, -5 s: stops at the start of the right clip", [(1, 2.5), (0.5, 2), (0, 3)])
+        for _ in 0..<4 { t.undo() }
+        check("4 x undo", [(1, 3), (1, 3), (1, 3)])
+        await drag(cut: 0, side: 4, seconds: 0.5, shift: true)
+        check("shift, start of the edit: nothing", [(1, 3), (1, 3), (1, 3)])
+        await drag(cut: 3, side: -4, seconds: -0.5, shift: true)
+        check("shift, end of the edit: nothing", [(1, 3), (1, 3), (1, 3)])
+        await drag(cut: 1, side: -4, seconds: -0.5, shift: false)
+        check("no shift, OUT of piece 1, -0.5 s", [(1, 2.5), (1, 3), (1, 3)])
+        await drag(cut: 1, side: 4, seconds: 0.5, shift: false)
+        check("no shift, IN of piece 2, +0.5 s", [(1, 2.5), (1.5, 3), (1, 3)])
+        await sleep(1)
+        log.append(String(format: "movie %.3f s, timeline %.3f s", editPlayer.duration, t.totalDuration))
         try? log.joined(separator: "\n").write(to: out.appendingPathComponent("result.txt"), atomically: true, encoding: .utf8)
         exit(0)
     }

@@ -26,6 +26,19 @@ struct EditView: View {
 
     @State private var selection: TimelineSegment.ID?
     @State private var zoom: Double = 1
+    /// How the controls under the picture are laid out; the same with and without a selected piece, so the picture
+    /// does not change its size when a piece is clicked.
+    @State private var controls = Controls.twoRows
+
+    /// All in one row beside the play buttons; the selected piece in a row of its own (narrower: its buttons without
+    /// titles); in the narrowest place in two.
+    private enum Controls {
+        case oneRow, twoRows, twoRowsSmall, threeRows
+
+        static func fitting(_ width: CGFloat) -> Controls {
+            width >= 1780 ? .oneRow : width >= 1080 ? .twoRows : width >= 840 ? .twoRowsSmall : .threeRows
+        }
+    }
     @AppStorage("editBurnIn") private var burnIn = true
     @State private var exportProgress: Float?
     @State private var exportResult: String?
@@ -51,7 +64,17 @@ struct EditView: View {
             await edit.reload(segments: timeline.segments, folder: timeline.folder)
         }
         .onDisappear { edit.pause() }
+        #if DEBUG
+        // -editLayoutTestDir: selects the first piece / nothing.
+        .onReceive(NotificationCenter.default.publisher(for: Self.testSelect)) { note in
+            selection = note.object == nil ? nil : timeline.segments.first?.id
+        }
+        #endif
     }
+
+    #if DEBUG
+    static let testSelect = Notification.Name("editTestSelect")
+    #endif
 
     private var normalBody: some View {
         HStack(spacing: 0) {
@@ -86,7 +109,7 @@ struct EditView: View {
     }
 
     private var editArea: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: 10) {
             HStack {
                 Button {
                     showClipList.toggle()
@@ -96,9 +119,14 @@ struct EditView: View {
                 .keyboardShortcut("l", modifiers: [.command])
                 .help("Show / hide the clip list (⌘L)")
                 Spacer(minLength: 12)
-                Label(timeline.currentSequence?.name ?? "", systemImage: "film.stack")
-                    .font(.title3.weight(.semibold))
-                    .lineLimit(1)
+                // The sequence and the clip under the playhead in one line, the room belongs to the picture.
+                HStack(spacing: 14) {
+                    Label(timeline.currentSequence?.name ?? "", systemImage: "film.stack")
+                        .foregroundStyle(currentLabel == " " ? .primary : .secondary)
+                    if currentLabel != " " { Text(currentLabel).fontWeight(.bold).layoutPriority(1) }
+                }
+                .font(.title3.weight(.semibold))
+                .lineLimit(1)
                 Spacer(minLength: 12)
                 Button {
                     showSequenceList.toggle()
@@ -132,11 +160,6 @@ struct EditView: View {
                         .foregroundStyle(.secondary)
                     }
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-
-            Text(currentLabel)
-                .font(.system(size: 30, weight: .bold))
-                .lineLimit(1).minimumScaleFactor(0.6)
                 .overlay(alignment: .bottom) {
                     if let addedMessage {
                         Label(addedMessage, systemImage: "checkmark.circle.fill")
@@ -145,17 +168,13 @@ struct EditView: View {
                             .padding(.horizontal, 12).padding(.vertical, 4)
                             .background(RoundedRectangle(cornerRadius: 8).fill(Color.black.opacity(0.85)))
                             .fixedSize()
+                            .padding(.bottom, 12)
                     }
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-            transportRow
+            controlRows
                 .buttonStyle(BigButtonStyle())
-                .font(.title2)
-                .disabled(timeline.segments.isEmpty)
-
-            selectedRow
-                .buttonStyle(BigButtonStyle())
-                .font(.title3)
 
             TimelineStrip(timeline: timeline, edit: edit, selection: $selection, zoom: zoom)
                 .frame(height: 116)
@@ -174,6 +193,7 @@ struct EditView: View {
                 exportControls
             }
         }
+        .onGeometryChange(for: Controls.self) { Controls.fitting($0.size.width) } action: { controls = $0 }
         .padding()
         .padding(.bottom, 20)   // room for the corner labels
         .background {
@@ -197,8 +217,9 @@ struct EditView: View {
 
     /// Clip · scene · shot · take · camera of the piece under the playhead.
     private var currentLabel: String {
-        guard let i = edit.pieceIndex(at: edit.currentTime), edit.pieces.indices.contains(i) else { return " " }
-        let s = edit.pieces[i].segment
+        // From the timeline, not from the built movie: while an edge is dragged the movie still has the old cut.
+        guard let i = timeline.starts.lastIndex(where: { $0 <= edit.currentTime + 0.001 }) else { return " " }
+        let s = timeline.segments[i]
         return "\(s.label) · Camera \(s.cameraName)"
     }
 
@@ -307,14 +328,77 @@ struct EditView: View {
         return timeline.segments.firstIndex { $0.id == selection }
     }
 
+    /// Play buttons, the selected piece and Undo – in as few rows as the width allows.
     @ViewBuilder
-    private var selectedRow: some View {
+    private var controlRows: some View {
+        let transport = transportRow.font(.title2).disabled(timeline.segments.isEmpty)
+        switch controls {
+        case .oneRow:
+            HStack(spacing: 20) {
+                // Equal sides: the play buttons stay in the middle.
+                Group {
+                    if selectedIndex == nil { hint } else { pieceInfo }
+                }
+                .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+                transport.fixedSize()
+                HStack(spacing: 10) { pieceButtons; undoButton }
+                    .frame(minWidth: 0, maxWidth: .infinity, alignment: .trailing)
+            }
+            .font(.title3)
+            .frame(height: 44)
+        case .twoRows, .twoRowsSmall:
+            transport
+            HStack(spacing: 10) {
+                if selectedIndex == nil { hint } else { pieceInfo }
+                Spacer(minLength: 10)
+                if controls == .twoRowsSmall {
+                    Group { pieceButtons; undoButton }
+                        .labelStyle(.iconOnly)
+                        .buttonStyle(BigButtonStyle(compact: true))
+                } else {
+                    pieceButtons
+                    undoButton
+                }
+            }
+            .font(.title3)
+            .frame(height: 44)
+        case .threeRows:
+            transport
+            VStack(spacing: 8) {
+                Group {
+                    if selectedIndex == nil { hint } else { pieceInfo }
+                }
+                .frame(height: 44)
+                HStack(spacing: 10) { pieceButtons; undoButton }
+            }
+            .font(.title3)
+        }
+    }
+
+    private var hint: some View {
+        Text(timeline.segments.isEmpty ? " " : "Click a piece to select it · drag it to move · drag its edges to trim · ⇧ drag a cut to move it")
+            .font(.body)
+            .foregroundStyle(.secondary)
+            .lineLimit(2)
+    }
+
+    /// The selected piece: its clip and times, and which camera it shows.
+    @ViewBuilder
+    private var pieceInfo: some View {
         if let i = selectedIndex {
             let s = timeline.segments[i]
-            VStack(spacing: 8) {
-            HStack(spacing: 12) {
-                Text("\(i + 1).").foregroundStyle(.secondary)
-                Text("Clip \(String(format: "%03d", s.take))").fontWeight(.semibold)
+            HStack(spacing: 14) {
+                VStack(alignment: .leading, spacing: 1) {
+                    HStack(spacing: 6) {
+                        Text("\(i + 1).").foregroundStyle(.secondary)
+                        Text("Clip \(String(format: "%03d", s.take))").fontWeight(.semibold)
+                    }
+                    Text("IN \(edit.timecode(s.inPoint)) · OUT \(edit.timecode(s.outPoint)) · DUR \(edit.timecode(s.duration))")
+                        .font(.system(.callout, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                }
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
                 SegmentGroup {
                     ForEach(CameraRole.allCases) { role in
                         Toggle(cameraTitle(s, role), isOn: Binding(
@@ -324,35 +408,32 @@ struct EditView: View {
                     }
                 }
                 .toggleStyle(SegmentToggleStyle(minHeight: 36))
-                Text("IN \(edit.timecode(s.inPoint))  ·  OUT \(edit.timecode(s.outPoint))  ·  DUR \(edit.timecode(s.duration))")
-                    .font(.system(.body, design: .monospaced))
-                    .foregroundStyle(.secondary)
-                    .fixedSize()
-            }
-            HStack(spacing: 12) {
-                Button { moveSelected(-1) } label: { Image(systemName: "arrow.left") }
-                    .disabled(i == 0)
-                    .help("Move the piece earlier (⌥←)")
-                Button { moveSelected(1) } label: { Image(systemName: "arrow.right") }
-                    .disabled(i == timeline.segments.count - 1)
-                    .help("Move the piece later (⌥→)")
-                Button(role: .destructive) { deleteSelected() } label: { Label("Remove", systemImage: "trash") }
-                    .help("Remove the piece from the timeline (⌫) – the recording stays")
-                Button { timeline.undo() } label: { Label("Undo", systemImage: "arrow.uturn.backward") }
-                    .disabled(!timeline.canUndo)
-                    .help("Undo the last change (⌘Z)")
-            }
-            }
-        } else {
-            VStack(spacing: 8) {
-                Text(timeline.segments.isEmpty ? " " : "Click a piece to select it · drag it to move · drag its edges to trim")
-                    .foregroundStyle(.secondary)
-                    .frame(minHeight: 36)
-                Button { timeline.undo() } label: { Label("Undo", systemImage: "arrow.uturn.backward") }
-                    .disabled(!timeline.canUndo)
-                    .help("Undo the last change (⌘Z)")
+                .fixedSize()
             }
         }
+    }
+
+    /// Move / remove the selected piece.
+    @ViewBuilder
+    private var pieceButtons: some View {
+        if let i = selectedIndex {
+            Button { moveSelected(-1) } label: { Image(systemName: "arrow.left") }
+                .disabled(i == 0)
+                .help("Move the piece earlier (⌥←)")
+            Button { moveSelected(1) } label: { Image(systemName: "arrow.right") }
+                .disabled(i == timeline.segments.count - 1)
+                .help("Move the piece later (⌥→)")
+            Button(role: .destructive) { deleteSelected() } label: { Label("Remove", systemImage: "trash") }
+                .fixedSize()
+                .help("Remove the piece from the timeline (⌫) – the recording stays")
+        }
+    }
+
+    private var undoButton: some View {
+        Button { timeline.undo() } label: { Label("Undo", systemImage: "arrow.uturn.backward") }
+            .fixedSize()
+            .disabled(!timeline.canUndo)
+            .help("Undo the last change (⌘Z)")
     }
 
     private func cameraTitle(_ s: TimelineSegment, _ role: CameraRole) -> String {
@@ -401,6 +482,10 @@ struct TimelineStrip: View {
     /// IN edge being dragged: the piece and its IN when the drag began. While dragging, the piece's left edge
     /// follows the mouse and the pieces after it stay where they are; they close the gap when the mouse is let go.
     @State private var leadTrim: (id: TimelineSegment.ID, startIn: Double)?
+    /// ⇧ drag of a cut: the piece before it and the OUT / IN at the cut when the drag began.
+    @State private var roll: (left: Int, outPoint: Double, inPoint: Double)?
+    /// ⇧ drag of an edge without a piece on the other side (start / end of the edit): nothing moves.
+    @State private var rollIgnored = false
     /// The playhead is being dragged with the mouse.
     @State private var scrubbing = false
 
@@ -605,9 +690,26 @@ struct TimelineStrip: View {
         edit.seek(to: position)
     }
 
+    /// Both edges at the cut being moved with ⇧ are yellow.
+    private func isRolling(_ segment: TimelineSegment, leading: Bool) -> Bool {
+        guard let roll, let i = timeline.segments.firstIndex(where: { $0.id == segment.id }) else { return false }
+        return leading ? i == roll.left + 1 : i == roll.left
+    }
+
+    /// Starts moving the cut at this edge, when there is a piece on both sides of it.
+    private func beginRoll(_ segment: TimelineSegment, leading: Bool) {
+        guard let i = timeline.segments.firstIndex(where: { $0.id == segment.id }) else { return }
+        let left = leading ? i - 1 : i
+        guard left >= 0, left + 1 < timeline.segments.count else { rollIgnored = true; return }
+        timeline.beginChange()
+        roll = (left, timeline.segments[left].outPoint, timeline.segments[left + 1].inPoint)
+        selection = segment.id
+        edit.pause()
+    }
+
     private func trimHandle(_ segment: TimelineSegment, pps: CGFloat, leading: Bool) -> some View {
         Rectangle()
-            .fill(Color.white.opacity(selection == segment.id ? 0.55 : 0.25))
+            .fill(isRolling(segment, leading: leading) ? Color.yellow : Color.white.opacity(selection == segment.id ? 0.55 : 0.25))
             .frame(width: 8)
             .clipShape(RoundedRectangle(cornerRadius: 3))
             .contentShape(Rectangle())
@@ -617,6 +719,20 @@ struct TimelineStrip: View {
             .gesture(
                 DragGesture(minimumDistance: 1, coordinateSpace: .global)
                     .onChanged { value in
+                        if rollIgnored { return }
+                        // ⇧ when the drag begins: the cut moves, both pieces change, the edit keeps its length.
+                        if trimStart == nil, roll == nil,
+                           NSEvent.modifierFlags.union(NSApp.currentEvent?.modifierFlags ?? []).contains(.shift) {
+                            beginRoll(segment, leading: leading)
+                            if rollIgnored { return }
+                        }
+                        if let roll {
+                            let fps = max(1, edit.fps)
+                            timeline.roll(cutAfter: roll.left, outPoint: roll.outPoint, inPoint: roll.inPoint,
+                                          by: (Double(value.translation.width / pps) * fps).rounded() / fps)
+                            showTrimmedFrame(segment.id, leading: leading)
+                            return
+                        }
                         if trimStart == nil {
                             timeline.beginChange()
                             trimStart = (segment.inPoint, segment.outPoint)
@@ -634,13 +750,15 @@ struct TimelineStrip: View {
                         showTrimmedFrame(segment.id, leading: leading)
                     }
                     .onEnded { _ in
+                        roll = nil
+                        if rollIgnored { rollIgnored = false; return }
                         trimStart = nil
                         leadTrim = nil
                         timeline.commit()
                         showTrimmedFrame(segment.id, leading: leading, finished: true)
                     }
             )
-            .help(leading ? "Drag to move IN" : "Drag to move OUT")
+            .help((leading ? "Drag to move IN" : "Drag to move OUT") + " · ⇧ drag moves the cut: one piece gets longer, the other shorter")
     }
 }
 
