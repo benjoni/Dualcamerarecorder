@@ -129,6 +129,7 @@ form.reset { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; jus
     <div class="tile"><b><?= $eventSum('checkout') ?></b><span>Payment page opened</span></div>
     <div class="tile"><b><?= $eventSum('purchase') ?></b><span>Paid</span></div>
     <div class="tile"><b><?= $eventSum('download') ?></b><span>Downloads</span></div>
+    <div class="tile"><b><?= $eventSum('sendlink') ?></b><span>Send-link clicks</span></div>
   </div>
   <div class="box">
     <h2>By day</h2>

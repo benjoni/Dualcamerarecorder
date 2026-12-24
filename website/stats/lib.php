@@ -17,6 +17,7 @@ const STATS_EVENTS = [
     'purchase' => 'Paid (licence sent)',
     'video' => 'Video played with sound',
     'download' => 'App downloads',
+    'sendlink' => 'Send-link clicks',
 ];
 
 function stats_dir(): string {

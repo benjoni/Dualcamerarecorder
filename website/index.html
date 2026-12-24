@@ -53,6 +53,8 @@ header.nav { position: sticky; top: 0; z-index: 10; background: color-mix(in srg
 .nav nav a:hover { color: var(--ink); }
 .btn { display: inline-flex; align-items: center; gap: 10px; padding: 13px 22px; border-radius: 8px; font-weight: 700; font-size: 16px;
   text-decoration: none; border: 2px solid var(--tally); background: #262628; color: var(--ink); transition: background .15s; white-space: nowrap; }
+.btn[hidden] { display: none; }
+button.btn { font-family: inherit; line-height: inherit; cursor: pointer; }
 .btn:hover { background: #2f2f32; }
 .btn .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--tally); }
 .btn.live { background: var(--tally); }
@@ -258,6 +260,7 @@ footer b { color: var(--ink); font-family: var(--display); font-size: 20px; lett
           <div class="cta">
             <a class="btn live" href="#features"><span class="dot" style="background:#fff"></span>See how it works</a>
             <a class="btn" href="#buy">Pricing</a>
+            <button class="btn" type="button" data-send-link hidden>Send the link to my Mac</button>
             <span class="note">For macOS, Apple Silicon and Intel.</span>
           </div>
         </div>
@@ -580,8 +583,9 @@ footer b { color: var(--ink); font-family: var(--display); font-size: 20px; lett
           <li><span>Record, play back, edit and export – everything works. The logo is on the screen, the monitor, the phones and in the recording.</span></li>
           <li><span>Like it? Press <b>Buy a License…</b> in <b>Benjoni Video Assist → License…</b>, fill in the name or company and pay. Import the file from the e-mail and the logo is gone from the next take on.</span></li>
         </ol>
-        <div class="go">
+        <div class="go cta">
           <a class="btn live" id="trial-download-btn" href="#try">Download for macOS</a>
+          <button class="btn" type="button" data-send-link>Send the link to my Mac</button>
         </div>
       </div>
       <figure class="mock" role="img" aria-label="License window: Licensed to John Doe, lifetime license, with the ID of this Mac and a Copy button">
@@ -663,9 +667,42 @@ footer b { color: var(--ink); font-family: var(--display); font-size: 20px; lett
     let heard = false;
     if (video) video.addEventListener('volumechange', () => { if (!heard && !video.muted) { heard = true; hit('e=video'); } });
   })();
+  // A Mac app cannot be downloaded on a phone or tablet: there the page offers only the link for the Mac.
+  const phone = /iPhone|iPod|iPad|Android/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+  if (phone) {
+    document.getElementById('trial-download-btn').hidden = true;
+    document.getElementById('trial-download').removeAttribute('href');
+    document.querySelector('#try [data-send-link]').classList.add('live');
+  }
+  // Send the link to the Mac (share sheet; without one the link is copied).
+  (() => {
+    const url = 'https://videoassist.benjoni.com/#try';
+    const mail = 'mailto:?subject=' + encodeURIComponent('Benjoni Video Assist for Mac') + '&body=' + encodeURIComponent('Open this on your Mac:\n' + url);
+    const copy = async button => {
+      let note = button.nextElementSibling;
+      if (!note || !note.matches('.sent')) {
+        note = document.createElement('span');
+        note.className = 'note sent';
+        note.setAttribute('role', 'status');
+        button.after(note);
+      }
+      let copied = false;
+      try { await navigator.clipboard.writeText(url); copied = true; } catch (e) {}
+      note.innerHTML = (copied ? 'Link copied – paste it in a message to yourself, or ' : 'Open <b>videoassist.benjoni.com</b> on your Mac, or ') + '<a href="' + mail + '">e-mail it</a>.';
+    };
+    document.querySelectorAll('[data-send-link]').forEach(button => {
+      if (phone) button.hidden = false;
+      button.addEventListener('click', async () => {
+        try { navigator.sendBeacon('stats/hit.php?e=sendlink'); } catch (e) {}
+        if (!navigator.share) return copy(button);
+        try { await navigator.share({ title: 'Benjoni Video Assist for Mac', url }); }
+        catch (e) { if (e.name !== 'AbortError') copy(button); }
+      });
+    });
+  })();
   // The newest app zip (version.json is written by tools/release.sh).
   fetch('version.json', { cache: 'no-store' }).then(r => r.json()).then(v => {
-    if (!v.url) return;
+    if (!v.url || phone) return;
     for (const id of ['trial-download', 'trial-download-btn', 'buy-download']) {
       const a = document.getElementById(id);
       if (a) { a.href = v.url; a.addEventListener('click', () => { try { navigator.sendBeacon('stats/hit.php?e=download'); } catch (e) {} }); }
